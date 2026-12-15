@@ -70,3 +70,7 @@ Parts are fetched by `measure_date` for the chosen range plus padding days, then
 - `src/CmmTracker.Core`: data access, settings, and the daily analysis (no UI, unit tested)
 - `src/CmmTracker.App`: the WPF app
 - `tests/CmmTracker.Core.Tests`: tests for the sampling rules
+
+## Screenshots
+
+`CmmSampleTracker.exe --screenshots <folder>` opens the app with demo data, saves each tab and the settings pages as PNG files in the folder, and closes. Saved settings are not changed. The GitHub build runs this and uploads the images as the `screenshots` artifact.

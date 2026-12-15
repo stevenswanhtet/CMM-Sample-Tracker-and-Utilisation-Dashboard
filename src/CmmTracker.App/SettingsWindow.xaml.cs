@@ -87,6 +87,18 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Copies what is on screen into the settings object.</summary>
+    /// <summary>Screenshot mode: saves each settings tab as a PNG.</summary>
+    public async Task CaptureScreenshotsAsync(string folder)
+    {
+        for (var i = 0; i < SettingsTabs.Items.Count; i++)
+        {
+            SettingsTabs.SelectedIndex = i;
+            var header = (SettingsTabs.Items[i] as System.Windows.Controls.TabItem)?.Header?.ToString()?.Trim() ?? $"{i + 1}";
+            foreach (var c in System.IO.Path.GetInvalidFileNameChars()) header = header.Replace(c, '-');
+            await Screenshots.SaveAsync(this, System.IO.Path.Combine(folder, $"6 Settings {i + 1} {header}.png"));
+        }
+    }
+
     private void Collect()
     {
         RulesGrid.CommitEdit(DataGridEditingUnit.Row, true);
@@ -516,4 +528,5 @@ public sealed class FixtureChangeRow
 {
     public DateTime? Date { get; set; }
     public string Fixture { get; set; } = "F1";
+
 }

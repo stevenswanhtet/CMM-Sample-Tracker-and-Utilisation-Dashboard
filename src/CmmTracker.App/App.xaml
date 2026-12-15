@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CmmTracker.App"
-             StartupUri="MainWindow.xaml">
+>
     <Application.Resources>
         <SolidColorBrush x:Key="OkBrush" Color="#2E7D32"/>
         <SolidColorBrush x:Key="OkBackBrush" Color="#E3F2E5"/>

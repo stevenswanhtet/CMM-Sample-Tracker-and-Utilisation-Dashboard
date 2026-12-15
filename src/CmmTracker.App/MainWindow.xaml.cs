@@ -23,10 +23,13 @@ public partial class MainWindow : Window
     private bool _loading;
     private DateTime? _lastRefresh;
 
-    public MainWindow()
+    public MainWindow() : this(null) { }
+
+    /// <summary>Opens with the given settings (used by screenshot mode); null loads the saved settings.</summary>
+    public MainWindow(AppSettings? settings)
     {
         InitializeComponent();
-        _settings = LoadSettings();
+        _settings = settings ?? LoadSettings();
         SetRange(_settings.DefaultDays);
         _timer.Tick += async (_, _) => await RefreshAsync(silent: true);
         ApplyTimer();
@@ -157,6 +160,21 @@ public partial class MainWindow : Window
         MasterHelp.Text = masterConfigured
             ? $"Masterpart program: {string.Join(", ", _settings.MasterpartPrograms)}. Change it in Settings › Masterpart."
             : "No masterpart program picked yet. Open Settings › Masterpart, load the program list and tick the masterpart program.";
+    }
+
+    /// <summary>Screenshot mode: waits for the first load, then saves each tab as a PNG.</summary>
+    public async Task CaptureScreenshotsAsync(string folder)
+    {
+        while (_result is null || _loading) await Task.Delay(200);
+        // Yesterday is a finished day, so its card shows a complete picture.
+        if (_result.Days.Count > 1) SelectDay(_result.Days[^2]);
+        var names = new[] { "1 Daily overview", "2 Samples", "3 Programs run", "4 Masterpart", "5 CMM utilisation" };
+        for (var i = 0; i < Tabs.Items.Count && i < names.Length; i++)
+        {
+            Tabs.SelectedIndex = i;
+            await Screenshots.SaveAsync(this, Path.Combine(folder, names[i] + ".png"));
+        }
+        Tabs.SelectedIndex = 0;
     }
 
     private void SelectDay(DaySummary? day)

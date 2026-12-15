@@ -31,7 +31,7 @@
             <Button Content="Save" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click"/>
             <Button Content="Cancel" IsCancel="True"/>
         </StackPanel>
-        <TabControl Background="White">
+        <TabControl x:Name="SettingsTabs" Background="White">
             <!-- Connection -->
             <TabItem Header="  Connection  ">
                 <Grid Margin="16">

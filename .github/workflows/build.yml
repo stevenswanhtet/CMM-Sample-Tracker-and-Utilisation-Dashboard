@@ -22,3 +22,16 @@ jobs:
         with:
           name: CmmSampleTracker-win-x64
           path: publish/CmmSampleTracker.exe
+      - name: Screenshots (demo data)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/CmmSampleTracker.exe -ArgumentList '--screenshots', "$PWD/screenshots" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Screenshot run timed out" }
+          if ($p.ExitCode -ne 0) { throw "Screenshot run failed with exit code $($p.ExitCode)" }
+          Get-ChildItem screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
