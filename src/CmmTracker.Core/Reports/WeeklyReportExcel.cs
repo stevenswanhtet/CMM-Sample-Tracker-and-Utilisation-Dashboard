@@ -12,7 +12,6 @@ public static class WeeklyReportExcel
     private static readonly XLColor Pink = XLColor.FromHtml("#FFC7CE");
     private static readonly XLColor Red = XLColor.FromHtml("#C00000");
     private static readonly XLColor Blue = XLColor.FromHtml("#00B0F0");
-    private static readonly XLColor Grey = XLColor.FromHtml("#F2F2F2");
     private static readonly XLColor Amber = XLColor.FromHtml("#FFF2CC");
 
     public static void Save(WeeklyReport report, string path)
@@ -33,8 +32,6 @@ public static class WeeklyReportExcel
         ws.Row(row).Height = 30;
         row++;
 
-        ws.Cell(row, 1).Value = "Note:";
-        ws.Range(row, 2, row, 5).Merge();
         ws.Cell(row, 6).Value = "W.C";
         ws.Range(row, 7, row, 8).Merge().Value = report.WeekStart.ToString("dd/MM/yyyy");
         ws.Range(row, 6, row, 8).Style.Border.OutsideBorder = XLBorderStyleValues.Medium;
@@ -59,11 +56,11 @@ public static class WeeklyReportExcel
         }
 
         // Other programs with part counts.
-        row = Header(ws, row, "Other programs run (parts measured)", report, withTotal: true);
+        row = Header(ws, row, "Other programs run (parts measured)", report, withTotal: false);
         if (report.OtherPrograms.Count == 0)
         {
-            ws.Range(row, 1, row, 9).Merge().Value = "No other programs run this week.";
-            ws.Range(row, 1, row, 9).Style.Font.Italic = true;
+            ws.Range(row, 1, row, 8).Merge().Value = "No other programs run this week.";
+            ws.Range(row, 1, row, 8).Style.Font.Italic = true;
             row++;
         }
         foreach (var p in report.OtherPrograms)
@@ -71,22 +68,14 @@ public static class WeeklyReportExcel
             ws.Cell(row, 1).Value = p.Label;
             ws.Cell(row, 1).Style.Font.Bold = true;
             for (var i = 0; i < p.Counts.Count; i++)
-                if (p.Counts[i] > 0) ws.Cell(row, i + 2).Value = p.Counts[i];
-            ws.Cell(row, 9).Value = p.Total;
-            ws.Cell(row, 9).Style.Font.Bold = true;
+            {
+                var cell = ws.Cell(row, i + 2);
+                if (p.Counts[i] > 0) cell.Value = p.Counts[i];
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            }
             row++;
         }
-        if (report.OtherPrograms.Count > 0)
-        {
-            ws.Cell(row, 1).Value = "Total";
-            ws.Cell(row, 1).Style.Font.Bold = true;
-            for (var i = 0; i < 7; i++) ws.Cell(row, i + 2).Value = report.OtherPrograms.Sum(p => p.Counts[i]);
-            ws.Cell(row, 9).Value = report.OtherPrograms.Sum(p => p.Total);
-            ws.Range(row, 1, row, 9).Style.Font.Bold = true;
-            ws.Range(row, 1, row, 9).Style.Fill.BackgroundColor = Grey;
-            row++;
-        }
-        Box(ws, row - 1, 9);
+        Box(ws, row - 1, 8);
         row++;
 
         if (report.Utilisation.Count > 0)

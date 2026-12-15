@@ -145,7 +145,6 @@ public sealed class WeeklyReport
             utilRows.Add(new ReportRow("Whole day", days.Select(d => Pct(d, u => u.Utilisation)).ToList()));
             utilRows.Add(new ReportRow($"Day shift ({settings.DayShiftStartHour:00}-{settings.NightShiftStartHour:00})", days.Select(d => Pct(d, u => u.DayUtilisation)).ToList()));
             utilRows.Add(new ReportRow($"Night shift ({settings.NightShiftStartHour:00}-{settings.DayShiftStartHour:00})", days.Select(d => Pct(d, u => u.NightUtilisation)).ToList()));
-            utilRows.Add(new ReportRow("Parts measured", days.Select(d => utilByDay.TryGetValue(d, out var u) ? new ReportCell(CellMark.Blank, u.Parts.ToString(CultureInfo.InvariantCulture)) : new ReportCell(CellMark.Blank)).ToList()));
         }
 
         var notes = days.Where(d => d <= today && byDay.ContainsKey(d) && byDay[d].Issues.Length > 0).Select(d => (d, byDay[d].Issues)).ToList();
