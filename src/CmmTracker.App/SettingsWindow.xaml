@@ -94,8 +94,17 @@
                                Text="Names of the QC-Calc trace fields (factor_desc). Type them, or press Load to pick from the names in the database. Case does not matter."/>
                     <TextBlock Grid.Row="1" Text="Production date" Style="{StaticResource FieldLabel}"/>
                     <ComboBox x:Name="FieldDate" Grid.Row="1" Grid.Column="1" IsEditable="True"/>
-                    <TextBlock Grid.Row="2" Text="Machine" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="FieldMachine" Grid.Row="2" Grid.Column="1" IsEditable="True"/>
+                    <TextBlock Grid.Row="2" Text="Machine (+ fixture)" Style="{StaticResource FieldLabel}"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1">
+                        <ComboBox x:Name="FieldMachine" IsEditable="True"/>
+                        <CheckBox x:Name="Combined" Content="Machine and fixture are in this one field, e.g. &quot;30.1 F1&quot;" Margin="0,0,0,4"
+                                  Checked="Combined_Changed" Unchecked="Combined_Changed"/>
+                        <StackPanel x:Name="CombinedPanel" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Fixture looks like" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBox x:Name="FixturePattern" Width="90" Margin="0" ToolTip="Regular expression for the fixture part. F\d+ matches F1, F2, F12…"/>
+                            <TextBlock x:Name="SplitPreview" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
                     <TextBlock Grid.Row="3" Text="Fixture" Style="{StaticResource FieldLabel}"/>
                     <ComboBox x:Name="FieldFixture" Grid.Row="3" Grid.Column="1" IsEditable="True"/>
                     <TextBlock Grid.Row="4" Text="DMC serial" Style="{StaticResource FieldLabel}"/>
@@ -133,7 +142,7 @@
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}">
                         One row per daily sample requirement. Press <Bold>Pick…</Bold> to choose the last-op program(s) from the database.
                         <Bold>Pattern</Bold> is optional and also matches programs by name: * matches anything, separate several with ;.
-                        <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. OP30-1, OP30-2 …). Leave it blank to count one sample per different machine.
+                        <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. 30.1, 30.2, 30.3 …). Leave it blank to count one sample per different machine.
                         Masterpart programs are never counted as samples.
                     </TextBlock>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">

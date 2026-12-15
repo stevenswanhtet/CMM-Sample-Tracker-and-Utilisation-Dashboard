@@ -55,7 +55,7 @@ public static class DailyAnalyzer
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in group.OrderBy(c => c.Part.MeasureDate ?? DateTime.MaxValue).ThenBy(c => c.Part.PartId))
             {
-                var machine = c.Part.GetTraceText(fields.Machine) ?? "";
+                var (machine, fixture) = fields.ReadMachineAndFixture(c.Part);
                 var dup = machine.Length > 0 && !seen.Add(machine);
                 samples.Add(new SampleRow
                 {
@@ -63,7 +63,7 @@ public static class DailyAnalyzer
                     Rule = group.Key.Rule.Name,
                     Program = c.Part.Program,
                     Machine = machine,
-                    Fixture = c.Part.GetTraceText(fields.Fixture) ?? "",
+                    Fixture = fixture,
                     Serial = c.Part.GetTraceText(fields.Serial) ?? "",
                     MeasureDate = c.Part.MeasureDate,
                     ProductionDateRaw = c.Part.GetTraceText(fields.ProductionDate) ?? "",

@@ -37,6 +37,10 @@ public partial class SettingsWindow : Window
         FieldDate.Text = settings.TraceFields.ProductionDate;
         FieldMachine.Text = settings.TraceFields.Machine;
         FieldFixture.Text = settings.TraceFields.Fixture;
+        FixturePattern.Text = settings.TraceFields.FixturePattern;
+        Combined.IsChecked = settings.TraceFields.MachineAndFixtureCombined;
+        FixturePattern.TextChanged += (_, _) => UpdateSplitPreview();
+        Combined_Changed(this, new RoutedEventArgs());
         FieldSerial.Text = settings.TraceFields.Serial;
         DateFormat.Text = settings.ProductionDateFormat;
         _extraFields = new ObservableCollection<string>(settings.TraceFields.ExtraClean);
@@ -77,6 +81,8 @@ public partial class SettingsWindow : Window
         _settings.TraceFields.ProductionDate = FieldDate.Text.Trim();
         _settings.TraceFields.Machine = FieldMachine.Text.Trim();
         _settings.TraceFields.Fixture = FieldFixture.Text.Trim();
+        _settings.TraceFields.MachineAndFixtureCombined = Combined.IsChecked == true;
+        _settings.TraceFields.FixturePattern = string.IsNullOrWhiteSpace(FixturePattern.Text) ? @"F\d+" : FixturePattern.Text.Trim();
         _settings.TraceFields.Serial = FieldSerial.Text.Trim();
         _settings.ProductionDateFormat = DateFormat.Text.Trim();
         _settings.TraceFields.Extra = _extraFields.ToList();
@@ -94,6 +100,22 @@ public partial class SettingsWindow : Window
         _settings.CycleTimes = _cycleTimes.Where(c => !string.IsNullOrWhiteSpace(c.Program) && c.Minutes > 0).ToList();
         _settings.FetchPaddingDays = ParseInt(PaddingDays.Text, _settings.FetchPaddingDays, 0, 60);
         _settings.FallBackToMeasureDate = FallBack.IsChecked == true;
+    }
+
+    private void Combined_Changed(object sender, RoutedEventArgs e)
+    {
+        if (FieldFixture is null || CombinedPanel is null) return;
+        var combined = Combined.IsChecked == true;
+        FieldFixture.IsEnabled = !combined;
+        CombinedPanel.Visibility = combined ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSplitPreview();
+    }
+
+    private void UpdateSplitPreview()
+    {
+        if (SplitPreview is null) return;
+        var (machine, fixture) = TraceFieldSettings.SplitMachineFixture("30.1 F1", FixturePattern.Text);
+        SplitPreview.Text = fixture.Length > 0 ? $"\"30.1 F1\" reads as machine {machine}, fixture {fixture}" : "Pattern does not find F1 in \"30.1 F1\"";
     }
 
     private static int ParseInt(string text, int fallback, int min, int max) =>

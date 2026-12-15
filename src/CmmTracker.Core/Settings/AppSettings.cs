@@ -141,8 +141,45 @@ public sealed class ConnectionSettings
 public sealed class TraceFieldSettings
 {
     public string ProductionDate { get; set; } = "MC_DATE";
+    /// <summary>The machine trace field. When <see cref="MachineAndFixtureCombined"/> is on it holds both, e.g. "30.1 F1".</summary>
     public string Machine { get; set; } = "MACHINE";
     public string Fixture { get; set; } = "FIXTURE";
+
+    /// <summary>Machine and fixture are in one trace field (the Machine field), e.g. "30.1 F1".</summary>
+    public bool MachineAndFixtureCombined { get; set; } = true;
+
+    /// <summary>How the fixture is recognised inside the combined field (regular expression).</summary>
+    public string FixturePattern { get; set; } = @"F\d+";
+
+    /// <summary>Reads machine and fixture for a part, splitting the combined field when set.</summary>
+    public (string Machine, string Fixture) ReadMachineAndFixture(Models.PartRecord part)
+    {
+        var machineText = part.GetTraceText(Machine) ?? "";
+        if (!MachineAndFixtureCombined)
+            return (machineText, part.GetTraceText(Fixture) ?? "");
+        return SplitMachineFixture(machineText, FixturePattern);
+    }
+
+    /// <summary>"30.1 F1" -> ("30.1", "F1"). The fixture is the last match of the pattern; the rest is the machine.</summary>
+    public static (string Machine, string Fixture) SplitMachineFixture(string value, string? fixturePattern)
+    {
+        value = value.Trim();
+        if (value.Length == 0) return ("", "");
+        var pattern = string.IsNullOrWhiteSpace(fixturePattern) ? @"F\d+" : fixturePattern;
+        System.Text.RegularExpressions.Match? last = null;
+        try
+        {
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(value, $@"(?<![A-Za-z0-9])(?:{pattern})(?![A-Za-z0-9])", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                last = m;
+        }
+        catch (ArgumentException)
+        {
+            return (value, "");
+        }
+        if (last is null) return (value, "");
+        var machine = (value[..last.Index] + " " + value[(last.Index + last.Length)..]).Trim(' ', '-', '_', '/', ',', ';', '\t');
+        return (System.Text.RegularExpressions.Regex.Replace(machine, @"\s+", " "), last.Value.ToUpperInvariant());
+    }
     public string Serial { get; set; } = "DMC";
 
     /// <summary>Any other trace fields to show as columns on the Samples tab and in the CSV export.</summary>
@@ -154,7 +191,7 @@ public sealed class TraceFieldSettings
         Extra.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     public IEnumerable<string> All() =>
-        new[] { ProductionDate, Machine, Fixture, Serial }.Concat(Extra)
+        new[] { ProductionDate, Machine, MachineAndFixtureCombined ? "" : Fixture, Serial }.Concat(Extra)
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .Select(s => s.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase);

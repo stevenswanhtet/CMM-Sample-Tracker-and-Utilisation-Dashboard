@@ -23,6 +23,7 @@ public class DailyAnalyzerTests
 
     private static AppSettings Settings(params string[] masterparts) => new()
     {
+        TraceFields = new TraceFieldSettings { MachineAndFixtureCombined = false },
         SampleRules = new()
         {
             new SampleRule { Name = "TMH", ProgramPattern = "*TMH*OP30*", Machines = "OP30-1,OP30-2,OP30-3,OP30-4,OP30-5,OP30-6", RequiredPerDay = 6 },
@@ -191,6 +192,36 @@ public class DailyAnalyzerTests
         Assert.All(r.Samples, s => Assert.Equal(new[] { "Ann", "" }, s.ExtraValues));
         Assert.Contains("OPERATOR", settings.TraceFields.All());
         Assert.Contains("Ann", CmmTracker.Core.Export.CsvExporter.Samples(r));
+    }
+
+    [Theory]
+    [InlineData("30.1 F1", "30.1", "F1")]
+    [InlineData("30.1F2", "30.1F2", "")]
+    [InlineData("30.1 - f2", "30.1", "F2")]
+    [InlineData(" 20.6   F1 ", "20.6", "F1")]
+    [InlineData("F1 30.4", "30.4", "F1")]
+    [InlineData("30.1", "30.1", "")]
+    [InlineData("", "", "")]
+    public void SplitsCombinedMachineFixture(string value, string machine, string fixture) =>
+        Assert.Equal((machine, fixture), TraceFieldSettings.SplitMachineFixture(value, @"F\d+"));
+
+    [Fact]
+    public void CombinedField_DrivesMachinesAndFixtureFlag()
+    {
+        var settings = Settings();
+        settings.TraceFields.MachineAndFixtureCombined = true;
+        settings.SampleRules[0].Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6";
+        var mc = Day1.ToString("dd/MM/yyyy");
+        var parts = Enumerable.Range(1, 6).Select(m =>
+        {
+            var p = Part("TMH OP30", $"30.{m} {(m == 6 ? "F2" : "F1")}", null, Day1.ToDateTime(new TimeOnly(9, m)), mc);
+            return p;
+        }).ToList();
+        var tmh = DailyAnalyzer.Analyze(parts, settings, Day1, Day1, Day1.AddDays(5)).Days.Single().Rules.Single(r => r.Rule == "TMH");
+        Assert.Equal(6, tmh.Measured);
+        Assert.True(tmh.FixtureMixed);
+        Assert.Equal("F1 + F2", tmh.FixtureText);
+        Assert.DoesNotContain("FIXTURE", settings.TraceFields.All());
     }
 
     [Fact]

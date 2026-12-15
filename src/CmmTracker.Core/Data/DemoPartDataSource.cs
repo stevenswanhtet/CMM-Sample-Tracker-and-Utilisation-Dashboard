@@ -28,7 +28,7 @@ public sealed class DemoPartDataSource : IPartDataSource
 
     public Task<IReadOnlyList<string>> GetTraceFieldNamesAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<string> list = new[] { "DMC", "FIXTURE", "MACHINE", "MC_DATE", "OPERATOR" };
+        IReadOnlyList<string> list = new[] { "DMC", "MACHINE", "MC_DATE", "OPERATOR" };
         return Task.FromResult(list);
     }
 
@@ -48,8 +48,8 @@ public sealed class DemoPartDataSource : IPartDataSource
                 if (measured > now) return;
                 var p = new PartRecord { PartId = id++, QccFileId = program.GetHashCode() & 0xffff, Program = program, MeasureDate = measured };
                 if (mcDate is not null) p.Trace["MC_DATE"] = new TraceValue(mcDate);
-                p.Trace["MACHINE"] = new TraceValue(machine);
-                p.Trace["FIXTURE"] = new TraceValue(fix);
+                // Machine and fixture share one trace field, e.g. "30.1 F1".
+                p.Trace["MACHINE"] = new TraceValue(fix.Length > 0 ? $"{machine} {fix}" : machine);
                 p.Trace["OPERATOR"] = new TraceValue(rnd.Next(2) == 0 ? "A. Smith" : "J. Patel");
                 p.Trace["DMC"] = new TraceValue($"{program[..3]}{day:yyMMdd}{rnd.Next(10000, 99999)}");
                 parts.Add(p);
@@ -59,7 +59,7 @@ public sealed class DemoPartDataSource : IPartDataSource
             var missingDay = rnd.NextDouble() < 0.12;
             var mixedDay = rnd.NextDouble() < 0.1;
 
-            foreach (var (program, prefix, upstream) in new[] { (TmhOp30, "OP30", new[] { TmhOp10, TmhOp20 }), (ClhOp20, "OP20", new[] { ClhOp10 }) })
+            foreach (var (program, prefix, upstream) in new[] { (TmhOp30, "30", new[] { TmhOp10, TmhOp20 }), (ClhOp20, "20", new[] { ClhOp10 }) })
             {
                 var skip = missingDay ? rnd.Next(1, 7) : -1;
                 for (var m = 1; m <= 6; m++)
@@ -69,15 +69,15 @@ public sealed class DemoPartDataSource : IPartDataSource
                     var hour = rnd.NextDouble() < 0.25 ? 22 + rnd.Next(0, 5) : 7 + rnd.Next(0, 12);
                     var measured = day.AddHours(hour).AddMinutes(rnd.Next(0, 60));
                     var fix = mixedDay && m == 6 ? (fixture == "F1" ? "F2" : "F1") : fixture;
-                    Add(program, $"{prefix}-{m}", fix, measured, mc);
+                    Add(program, $"{prefix}.{m}", fix, measured, mc);
                 }
                 foreach (var up in upstream)
                 {
                     var runs = rnd.Next(0, 4);
                     for (var r = 0; r < runs; r++)
                     {
-                        var op = up.EndsWith("OP10") ? "OP10" : "OP20";
-                        Add(up, $"{op}-{rnd.Next(1, 7)}", rnd.Next(2) == 0 ? "F1" : "F2", day.AddHours(6 + rnd.Next(0, 14)).AddMinutes(rnd.Next(60)), mc);
+                        var op = up.EndsWith("OP10") ? "10" : "20";
+                        Add(up, $"{op}.{rnd.Next(1, 7)}", rnd.Next(2) == 0 ? "F1" : "F2", day.AddHours(6 + rnd.Next(0, 14)).AddMinutes(rnd.Next(60)), mc);
                     }
                 }
             }
