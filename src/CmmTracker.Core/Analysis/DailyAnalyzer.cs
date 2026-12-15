@@ -28,7 +28,41 @@ public static class DailyAnalyzer
         var masterTimes = masterSet.ToDictionary(p => p, p => partList
             .Where(x => x.MeasureDate is not null && string.Equals(x.Program.Trim(), p, StringComparison.OrdinalIgnoreCase))
             .Select(x => x.MeasureDate!.Value).OrderBy(t => t).ToList(), StringComparer.OrdinalIgnoreCase);
-        var usedMasterRuns = new HashSet<DateTime>();
+
+        // Give masterpart runs to the windows first, in time order. Where windows overlap (night 19:00-07:00 and
+        // morning 06:00-09:00), the later window owns the overlap, so a 06:50 run is the morning run, not last night's.
+        // A run counts on the day of the window it filled; other runs go by clock time.
+        var slotDefs = settings.MasterpartSlots.Where(sl => !string.IsNullOrWhiteSpace(sl.Name)).ToList();
+        var lastMatchDay = to > today ? today : to;
+        var masterSlots = new Dictionary<(string Program, DateOnly Day), List<MasterpartSlotResult>>();
+        var runDay = new Dictionary<(string Program, DateTime At), DateOnly>();
+        foreach (var program in masterSet)
+        {
+            var used = new HashSet<DateTime>();
+            var times = masterTimes[program];
+            for (var d = from; d <= lastMatchDay; d = d.AddDays(1))
+            {
+                var nextStarts = new[] { d, d.AddDays(1) }
+                    .SelectMany(x => slotDefs.Select(sl => sl.WindowFor(x, settings.DayShiftStartHour).Start)).ToList();
+                var day = d;
+                masterSlots[(program, d)] = slotDefs
+                    .Select(sl => (Slot: sl, Window: sl.WindowFor(day, settings.DayShiftStartHour)))
+                    .OrderBy(x => x.Window.Start).ToList()
+                    .Select(x =>
+                    {
+                        var (start, end) = x.Window;
+                        var cut = nextStarts.Where(t => t > start && t < end).DefaultIfEmpty(end).Min();
+                        var run = times.FirstOrDefault(t => t >= start && t < cut && !used.Contains(t));
+                        DateTime? runAt = run == default ? null : run;
+                        if (runAt is { } r)
+                        {
+                            used.Add(r);
+                            runDay[(program.ToUpperInvariant(), r)] = day;
+                        }
+                        return new MasterpartSlotResult { Name = x.Slot.Name, Window = x.Slot.WindowText, RunAt = runAt, Due = end <= clock };
+                    }).ToList();
+            }
+        }
 
         var classified = new List<Classified>();
         var noDate = 0;
@@ -38,7 +72,8 @@ public static class DailyAnalyzer
             var isMasterPart = masterSet.Contains(part.Program.Trim());
             DateOnly? day;
             if (isMasterPart && part.MeasureDate is { } mt)
-                day = ShiftDay(mt, settings.DayShiftStartHour); // masterpart runs go by clock time: a 01:00 run is last night's
+                day = runDay.TryGetValue((part.Program.Trim().ToUpperInvariant(), mt), out var slotDay) ? slotDay
+                    : ShiftDay(mt, settings.DayShiftStartHour); // otherwise by clock time: a 01:00 run is last night's
             else
             {
                 day = ProductionDateParser.Parse(part.GetTrace(fields.ProductionDate), settings.ProductionDateFormat);
@@ -114,19 +149,7 @@ public static class DailyAnalyzer
             {
                 var runs = dayParts.Where(c => string.Equals(c.Part.Program.Trim(), program, StringComparison.OrdinalIgnoreCase)).ToList();
                 var times = runs.Select(r => r.Part.MeasureDate).OfType<DateTime>().OrderBy(t => t).ToList();
-                var allTimes = masterTimes[program];
-                var slots = settings.MasterpartSlots.Where(sl => !string.IsNullOrWhiteSpace(sl.Name))
-                    .Select(sl => (Slot: sl, Window: sl.WindowFor(day, settings.DayShiftStartHour)))
-                    .OrderBy(x => x.Window.Start).ToList()
-                    .Select(x =>
-                {
-                    var sl = x.Slot;
-                    var (start, end) = x.Window;
-                    var run = allTimes.FirstOrDefault(t => t >= start && t < end && !usedMasterRuns.Contains(t));
-                    DateTime? runAt = run == default ? null : run;
-                    if (runAt is { } r) usedMasterRuns.Add(r);
-                    return new MasterpartSlotResult { Name = sl.Name, Window = sl.WindowText, RunAt = runAt, Due = end <= clock };
-                }).ToList();
+                var slots = masterSlots.TryGetValue((program, day), out var found) ? found : new List<MasterpartSlotResult>();
                 return new MasterpartDayResult
                 {
                     Day = day,

@@ -351,6 +351,25 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void Masterpart_EarlyMorningRun_IsNotTakenByLastNightsWindow()
+    {
+        // No evening run on day 1; the 06:50 run on day 2 is day 2's morning run, so day 1's night is missed.
+        var day2 = Day1.AddDays(1);
+        var parts = FullDay(Day1, "F1").Where(p => p.Program != "TMH MASTER").ToList();
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(7, 10)), null));
+        parts.Add(Part("TMH MASTER", null, null, day2.ToDateTime(new TimeOnly(6, 50)), null));
+        parts.Add(Part("TMH MASTER", null, null, day2.ToDateTime(new TimeOnly(21, 0)), null));
+        var days = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, day2, Day1.AddDays(5)).Days;
+        var first = days.Single(d => d.Day == Day1).Masterparts[0];
+        var second = days.Single(d => d.Day == day2).Masterparts[0];
+        Assert.Null(first.Slots.First(s => s.Name == "Night").RunAt);
+        Assert.Equal(1, first.Runs);
+        Assert.True(second.Ran);
+        Assert.Equal(2, second.Runs);
+        Assert.Equal(new TimeOnly(6, 50), TimeOnly.FromDateTime(second.FirstRun!.Value));
+    }
+
+    [Fact]
     public void OldSettings_MoveToSevenOClockShifts()
     {
         var json = "{ \"DayShiftStartHour\": 6, \"NightShiftStartHour\": 18, \"MasterpartSlots\": [ { \"Name\": \"Morning\", \"FromHour\": 6, \"ToHour\": 9 }, { \"Name\": \"Night\", \"FromHour\": 18, \"ToHour\": 6 } ] }";
