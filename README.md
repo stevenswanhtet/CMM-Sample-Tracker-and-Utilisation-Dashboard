@@ -73,4 +73,4 @@ Parts are fetched by `measure_date` for the chosen range plus padding days, then
 
 ## Screenshots
 
-`CmmSampleTracker.exe --screenshots <folder>` opens the app with demo data, saves each tab and the settings pages as PNG files in the folder, and closes. Saved settings are not changed. The GitHub build runs this and uploads the images as the `screenshots` artifact.
+`CmmSampleTracker.exe --screenshots <folder>` opens the app with demo data, saves each tab and the settings pages as PNG files in the folder, and closes. Saved settings are not changed. The GitHub build runs this and uploads the images as the `screenshots` artifact; a manual run of the Build workflow also saves them to `docs/screenshots`.
