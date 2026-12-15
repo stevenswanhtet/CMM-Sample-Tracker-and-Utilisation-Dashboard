@@ -550,7 +550,7 @@ public partial class MainWindow : Window
         {
             Title = "Save weekly report",
             Filter = "Excel workbook (*.xlsx)|*.xlsx",
-            FileName = $"CMM SC Sample Tracker Week {week} (WC {monday:dd-MM-yyyy}).xlsx",
+            FileName = $"DT2 CMM Samples Tracker Week {week} (WC {monday:dd-MM-yyyy}).xlsx",
         };
         if (save.ShowDialog(this) != true) return;
 

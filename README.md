@@ -49,7 +49,7 @@ Settings are saved to `%AppData%\CmmSampleTracker\settings.json`. Put a `setting
 
 ## Weekly report
 
-*Weekly report…* creates an Excel sheet for a chosen week (Monday to Sunday) laid out like the hand-made "CMM SC Sample Tracker": one table per daily-sample rule (Transmission, Clutch, Clutch short program) with a row per machine and fixture and a column per day. Due samples show a green tick when measured and a pink cross when not; the other fixture's days stay blank. It also lists the masterpart runs (morning and night, with times), the other programs run each day with part counts, CMM utilisation per day and notes on any missing samples. Mark NA days and parts awaiting measurement by hand in Excel.
+*Weekly report…* creates an Excel sheet for a chosen week (Monday to Sunday) titled "DT2 CMM Samples Tracker", laid out like the hand-made tracker: one table per daily-sample rule (Transmission, Clutch, Clutch short program) with a row per machine and fixture and a column per day. Due samples show a green tick when measured and a pink cross when not; the other fixture's days stay blank. It also lists the masterpart runs (morning and night, with times), the other programs run each day with part counts, CMM utilisation per day and notes on any missing samples. Mark NA days and parts awaiting measurement by hand in Excel.
 
 ## Export
 

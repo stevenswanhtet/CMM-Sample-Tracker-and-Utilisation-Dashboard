@@ -4,7 +4,7 @@
         Title="Weekly report" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13" Background="{StaticResource WindowBackBrush}">
     <StackPanel Margin="16" Width="380">
-        <TextBlock Text="CMM SC Sample Tracker, weekly report" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6"/>
+        <TextBlock Text="DT2 CMM Samples Tracker, weekly report" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6"/>
         <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"
                    Text="Creates an Excel sheet for one week (Monday to Sunday): a table per daily-sample rule by machine and fixture, the masterpart runs, other programs with part counts, and CMM utilisation."/>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">

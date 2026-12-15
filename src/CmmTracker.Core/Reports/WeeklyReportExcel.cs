@@ -25,7 +25,7 @@ public static class WeeklyReportExcel
 
         var row = 1;
         var title = ws.Range(row, 1, row, 8);
-        title.Merge().Value = "CMM SC Sample Tracker";
+        title.Merge().Value = "DT2 CMM Samples Tracker";
         title.Style.Fill.BackgroundColor = TitleFill;
         title.Style.Font.SetBold().Font.SetFontSize(20).Font.SetFontColor(XLColor.White);
         title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;

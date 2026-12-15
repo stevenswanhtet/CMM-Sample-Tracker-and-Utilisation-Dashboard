@@ -42,7 +42,7 @@ public sealed class WeeklyReport
     public IReadOnlyList<(DateOnly Day, string Notes)> DayNotes { get; init; } = Array.Empty<(DateOnly, string)>();
     public DateTime GeneratedAt { get; init; }
 
-    public string Title => $"CMM SC Sample Tracker Week {WeekNumber}";
+    public string Title => $"DT2 CMM Samples Tracker Week {WeekNumber}";
 
     public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
