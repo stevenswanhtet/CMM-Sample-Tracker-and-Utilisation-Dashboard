@@ -12,7 +12,6 @@ public static class WeeklyReportExcel
     private static readonly XLColor Pink = XLColor.FromHtml("#FFC7CE");
     private static readonly XLColor Red = XLColor.FromHtml("#C00000");
     private static readonly XLColor Blue = XLColor.FromHtml("#00B0F0");
-    private static readonly XLColor Amber = XLColor.FromHtml("#FFF2CC");
 
     public static void Save(WeeklyReport report, string path)
     {
@@ -40,7 +39,6 @@ public static class WeeklyReportExcel
         Legend(ws, row++, Tick, Green, XLColor.Black, "Sample measured");
         Legend(ws, row++, Cross, Pink, Red, "Sample not measured");
         Legend(ws, row++, "NA", Blue, XLColor.Black, "Machine/line not running etc");
-        Legend(ws, row++, "…", Amber, XLColor.Black, "Due today, not measured yet");
         row++;
 
         foreach (var section in report.Sections)
@@ -181,10 +179,6 @@ public static class WeeklyReportExcel
                         cell.Value = Cross;
                         cell.Style.Fill.BackgroundColor = Pink;
                         cell.Style.Font.FontColor = Red;
-                        break;
-                    case CellMark.Pending:
-                        cell.Value = "…";
-                        cell.Style.Fill.BackgroundColor = Amber;
                         break;
                     default:
                         if (data.Text.Length > 0) cell.Value = data.Text;
