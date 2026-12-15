@@ -10,18 +10,19 @@ namespace CmmTracker.Core.Data;
 /// </summary>
 public sealed class DemoPartDataSource : IPartDataSource
 {
-    public const string TmhOp10 = "TMH OP10";
-    public const string TmhOp20 = "TMH OP20";
-    public const string TmhOp30 = "TMH OP30";
-    public const string ClhOp10 = "CLH OP10";
-    public const string ClhOp20 = "CLH OP20";
-    public const string Masterpart = "TMH OP30 MASTERPART";
+    public const string TmhOp10 = "MHEV TMH OP10";
+    public const string TmhOp20 = "MHEV TMH OP20";
+    public const string TmhOp30 = "MHEV TMH OP30";
+    public const string ClhOp10 = "MHEV CLH OP10";
+    public const string ClhOp20 = "MHEV CLH OP20";
+    public const string OtherDept = "GBX HOUSING OP40";
+    public const string Masterpart = "MHEV MASTERPART";
 
     public string Description => "Demo data";
 
     public Task<IReadOnlyList<ProgramInfo>> GetProgramsAsync(CancellationToken ct = default)
     {
-        var names = new[] { ClhOp10, ClhOp20, Masterpart, TmhOp10, TmhOp20, TmhOp30 };
+        var names = new[] { ClhOp10, ClhOp20, Masterpart, TmhOp10, TmhOp20, TmhOp30, OtherDept };
         IReadOnlyList<ProgramInfo> list = names.Select((n, i) => new ProgramInfo(i + 1, n, false)).ToList();
         return Task.FromResult(list);
     }
@@ -51,7 +52,7 @@ public sealed class DemoPartDataSource : IPartDataSource
                 // Machine and fixture share one trace field, e.g. "30.1 F1".
                 p.Trace["MACHINE"] = new TraceValue(fix.Length > 0 ? $"{machine} {fix}" : machine);
                 p.Trace["OPERATOR"] = new TraceValue(rnd.Next(2) == 0 ? "A. Smith" : "J. Patel");
-                p.Trace["DMC"] = new TraceValue($"{program[..3]}{day:yyMMdd}{rnd.Next(10000, 99999)}");
+                p.Trace["DMC"] = new TraceValue($"{program.Replace("MHEV ", "")[..3]}{day:yyMMdd}{rnd.Next(10000, 99999)}");
                 parts.Add(p);
             }
 
@@ -82,6 +83,8 @@ public sealed class DemoPartDataSource : IPartDataSource
                 }
             }
 
+            // Another department's program, which the MHEV* filter hides.
+            for (var k = rnd.Next(0, 4); k > 0; k--) Add(OtherDept, "40.1", "F1", day.AddHours(8 + rnd.Next(0, 10)), mc);
             if (rnd.NextDouble() > 0.1) Add(Masterpart, "CMM", "", day.AddHours(6).AddMinutes(rnd.Next(0, 30)), null);
         }
         IReadOnlyList<PartRecord> result = parts;

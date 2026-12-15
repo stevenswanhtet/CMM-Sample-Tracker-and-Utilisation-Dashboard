@@ -252,10 +252,17 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="Programs to show" FontWeight="SemiBold" Margin="0,0,0,4"/>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
-                                   Text="Only these programs appear on Programs run and count towards CMM utilisation. The daily-sample and masterpart programs always show. Leave the list empty to show every program."/>
+                                   Text="Programs whose name matches the pattern are picked up automatically, so new programs on your CMM appear without changing settings. Only these, any you add below, and the daily-sample and masterpart programs show on Programs run and count for CMM utilisation."/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="Program names matching" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBox x:Name="ShownPattern" Width="120" Margin="0" ToolTip="* matches anything; separate several with ;. Blank turns it off."/>
+                            <Button Content="Check" Click="CheckPattern_Click" Margin="6,0,0,0" MinWidth="0"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PatternResult" DockPanel.Dock="Top" Style="{StaticResource Help}" Margin="0,0,0,8"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Also show these programs" Margin="0,0,0,4"/>
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                             <Button Content="Pick from database…" Click="PickShownPrograms_Click" Margin="0,0,6,0"/>
-                            <Button Content="Clear (show all)" Click="ClearShownPrograms_Click"/>
+                            <Button Content="Clear list" Click="ClearShownPrograms_Click"/>
                         </StackPanel>
                         <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
                             <ListBox x:Name="ShownProgramList" BorderThickness="0"/>

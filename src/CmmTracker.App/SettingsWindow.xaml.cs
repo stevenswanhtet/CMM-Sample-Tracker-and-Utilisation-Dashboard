@@ -71,6 +71,7 @@ public partial class SettingsWindow : Window
         NightHour.Text = settings.NightShiftStartHour.ToString();
         DayHour.Text = settings.DayShiftStartHour.ToString();
         DefaultCycle.Text = settings.DefaultCycleMinutes.ToString("0.##");
+        ShownPattern.Text = settings.ShownProgramPattern;
         _shownPrograms = new ObservableCollection<string>(settings.ShownPrograms);
         ShownProgramList.ItemsSource = _shownPrograms;
         _cycleTimes = new ObservableCollection<ProgramCycleTime>(settings.CycleTimes);
@@ -113,6 +114,7 @@ public partial class SettingsWindow : Window
         if (double.TryParse(DefaultCycle.Text.Trim(), out var cycle) && cycle > 0) _settings.DefaultCycleMinutes = Math.Min(cycle, 1440);
         CycleGrid.CommitEdit(DataGridEditingUnit.Row, true);
         _settings.ShownPrograms = _shownPrograms.ToList();
+        _settings.ShownProgramPattern = ShownPattern.Text.Trim();
         _settings.CycleTimes = _cycleTimes.Where(c => !string.IsNullOrWhiteSpace(c.Program) && c.Minutes > 0).ToList();
         _settings.FetchPaddingDays = ParseInt(PaddingDays.Text, _settings.FetchPaddingDays, 0, 60);
         _settings.FallBackToMeasureDate = FallBack.IsChecked == true;
@@ -242,8 +244,11 @@ public partial class SettingsWindow : Window
         ProgramsStatus.Text = "Loading…";
         try
         {
-            var programs = await Source().GetProgramsAsync();
+            IEnumerable<CmmTracker.Core.Models.ProgramInfo> programs = await Source().GetProgramsAsync();
             _dbPrograms = programs.Select(p => p.Name).ToList();
+            // Only list the department's programs (name pattern / list) when any match.
+            if (_settings.HasProgramFilter && programs.Any(p => _settings.IsDepartmentProgram(p.Name)))
+                programs = programs.Where(p => _settings.IsDepartmentProgram(p.Name)).ToList();
             var ticked = _programs.Where(p => p.IsSelected).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _programs = programs
                 .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
@@ -307,7 +312,7 @@ public partial class SettingsWindow : Window
     {
         if (sender is not FrameworkElement { Tag: SampleRule rule }) return;
         RulesGrid.CommitEdit(DataGridEditingUnit.Row, true);
-        var programs = await GetDbProgramsAsync();
+        var programs = await GetDepartmentProgramsAsync();
         if (programs is null) return;
         var picker = new PickListWindow($"Programs for {rule.Name}",
             $"Tick the last-op program(s) whose parts count as {rule.Name} daily samples.", programs, rule.Programs) { Owner = this };
@@ -332,10 +337,37 @@ public partial class SettingsWindow : Window
         var programs = await GetDbProgramsAsync();
         if (programs is null) return;
         var picker = new PickListWindow("Programs to show",
-            "Tick the programs your department uses. Only these show on Programs run and count for CMM utilisation.", programs, _shownPrograms) { Owner = this };
+            "Tick any programs to show that the name pattern does not already pick up.", programs, _shownPrograms) { Owner = this };
         if (picker.ShowDialog() != true) return;
         _shownPrograms.Clear();
         foreach (var p in picker.Selected) _shownPrograms.Add(p);
+    }
+
+    /// <summary>Programs from the database that belong to the department (pattern or list), or all when none match.</summary>
+    private async Task<IReadOnlyList<string>?> GetDepartmentProgramsAsync()
+    {
+        var all = await GetDbProgramsAsync();
+        if (all is null) return null;
+        Collect();
+        if (!_settings.HasProgramFilter) return all;
+        var mine = all.Where(_settings.IsDepartmentProgram).ToList();
+        return mine.Count > 0 ? mine : all;
+    }
+
+    private async void CheckPattern_Click(object sender, RoutedEventArgs e)
+    {
+        var all = await GetDbProgramsAsync();
+        if (all is null) return;
+        Collect();
+        if (string.IsNullOrWhiteSpace(_settings.ShownProgramPattern))
+        {
+            PatternResult.Text = "No pattern: only the programs in the list below (or every program, if the list is empty) are shown.";
+            return;
+        }
+        var matches = all.Where(p => CmmTracker.Core.Analysis.ProgramMatcher.Matches(p, _settings.ShownProgramPattern)).ToList();
+        PatternResult.Text = matches.Count == 0
+            ? $"No programs match {_settings.ShownProgramPattern}."
+            : $"{matches.Count} program(s) match, e.g. {string.Join(", ", matches.Take(5))}{(matches.Count > 5 ? " …" : "")}";
     }
 
     private void ClearShownPrograms_Click(object sender, RoutedEventArgs e) => _shownPrograms.Clear();
@@ -343,7 +375,7 @@ public partial class SettingsWindow : Window
     private async void AddCyclePrograms_Click(object sender, RoutedEventArgs e)
     {
         CycleGrid.CommitEdit(DataGridEditingUnit.Row, true);
-        IReadOnlyList<string>? programs = _shownPrograms.Count > 0 ? _shownPrograms.ToList() : await GetDbProgramsAsync();
+        var programs = await GetDepartmentProgramsAsync();
         if (programs is null) return;
         var picker = new PickListWindow("Programs with their own cycle time",
             "Tick the programs to set a cycle time for. Then type the minutes per part in the table.", programs,

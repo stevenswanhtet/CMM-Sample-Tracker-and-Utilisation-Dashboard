@@ -29,7 +29,7 @@ It is one self-contained exe: nothing else needs installing. It opens with demo 
 2. **Trace fields**: press *Load names from database* and pick the trace fields for production date (`MC_DATE`), machine, fixture and DMC serial. If machine and fixture share one field (e.g. `30.1 F1`), tick *Machine and fixture are in this one field*; the fixture is found with the pattern `F\d+` and the rest is the machine. Under *Extra trace fields*, pick any others from the database (or type a name and press *Add*); they show as extra columns on the Samples tab and in the export.
 3. **Daily samples**: one row per requirement. Press *Pick…* to choose the last-op program(s) from the database. *Pattern* is optional and also matches programs by name (`*TMH*OP30*`, `;` between several). *Machines* lists the expected machine names (`30.1, 30.2, …`) so missing machines are named; leave it blank to just count one sample per different machine.
 4. **Masterpart**: press *Load programs* and tick the masterpart program (one).
-5. **Programs & CMM**: pick the programs your department uses (empty = all), the day and night shift start hours, and the CMM cycle time (minutes per part, with per-program overrides) used to estimate utilisation.
+5. **Programs & CMM**: programs whose name matches a pattern (default `MHEV*`) are picked up automatically; add any others by hand. Then set the day and night shift start hours, and the CMM cycle time (minutes per part, with per-program overrides) used to estimate utilisation.
 6. **General**: days shown on open, auto refresh interval, and how many extra days of parts to fetch around the range.
 
 ## How utilisation is estimated

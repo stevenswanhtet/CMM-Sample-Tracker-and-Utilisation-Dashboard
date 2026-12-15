@@ -24,6 +24,7 @@ public class DailyAnalyzerTests
     private static AppSettings Settings(params string[] masterparts) => new()
     {
         TraceFields = new TraceFieldSettings { MachineAndFixtureCombined = false },
+        ShownProgramPattern = "",
         SampleRules = new()
         {
             new SampleRule { Name = "TMH", ProgramPattern = "*TMH*OP30*", Machines = "OP30-1,OP30-2,OP30-3,OP30-4,OP30-5,OP30-6", RequiredPerDay = 6 },
@@ -300,7 +301,7 @@ public class UtilisationTests
     [Fact]
     public void BusyTime_SplitsIntoShifts_AndNeverOverlaps()
     {
-        var s = new AppSettings { DefaultCycleMinutes = 30, DayShiftStartHour = 6, NightShiftStartHour = 18 };
+        var s = new AppSettings { DefaultCycleMinutes = 30, DayShiftStartHour = 6, NightShiftStartHour = 18, ShownProgramPattern = "" };
         var d = new DateTime(2026, 12, 1);
         var parts = new[]
         {
@@ -327,6 +328,7 @@ public class UtilisationTests
             DefaultCycleMinutes = 30,
             CycleTimes = new() { new ProgramCycleTime { Program = "fast", Minutes = 6 } },
             ShownPrograms = new() { "FAST" },
+            ShownProgramPattern = "",
             SampleRules = new(),
         };
         var d = new DateTime(2026, 12, 1);
@@ -339,7 +341,7 @@ public class UtilisationTests
     [Fact]
     public void Today_OnlyCountsElapsedTime()
     {
-        var s = new AppSettings { DefaultCycleMinutes = 60 };
+        var s = new AppSettings { DefaultCycleMinutes = 60, ShownProgramPattern = "" };
         var d = new DateTime(2026, 12, 1);
         var r = UtilisationAnalyzer.Analyze(new[] { P("A", d.AddHours(9)) }, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddHours(10));
         Assert.Equal(4, r.Days[0].AvailableHours, 3);
@@ -354,12 +356,26 @@ public class UtilisationTests
         var s = new AppSettings
         {
             ShownPrograms = new() { "MINE" },
+            ShownProgramPattern = "",
             MasterpartPrograms = new() { "MASTER" },
             SampleRules = new() { new SampleRule { Name = "TMH", Programs = new() { "TMH OP30" } } },
         };
         var parts = new[] { P("MINE", d.AddHours(8)), P("OTHER", d.AddHours(8)), P("MASTER", d.AddHours(7)), P("TMH OP30", d.AddHours(9)) };
         var r = DailyAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), DateOnly.FromDateTime(d.AddDays(3)));
         Assert.Equal(new[] { "MASTER", "MINE", "TMH OP30" }, r.Programs);
+    }
+
+    [Fact]
+    public void ProgramNamePattern_PicksUpDepartmentPrograms()
+    {
+        var d = new DateTime(2026, 12, 1);
+        var s = new AppSettings { MasterpartPrograms = new(), SampleRules = new() }; // default pattern MHEV*
+        var parts = new[] { P("MHEV TMH OP10", d.AddHours(8)), P("mhev clh op10", d.AddHours(9)), P("GBX OP40", d.AddHours(8)) };
+        var r = DailyAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), DateOnly.FromDateTime(d.AddDays(3)));
+        Assert.Equal(new[] { "MHEV TMH OP10", "mhev clh op10" }.OrderBy(x => x, StringComparer.Ordinal), r.Programs.OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(2, UtilisationAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddDays(3)).Days[0].Parts);
+        s.ShownProgramPattern = "";
+        Assert.Equal(3, DailyAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), DateOnly.FromDateTime(d.AddDays(3))).Programs.Count);
     }
 
     [Theory]

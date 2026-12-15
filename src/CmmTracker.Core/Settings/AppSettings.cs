@@ -13,10 +13,25 @@ public sealed class AppSettings
     public List<string> MasterpartPrograms { get; set; } = new();
 
     /// <summary>
-    /// Programs used by the department. Only these (plus the daily-sample and masterpart programs) are shown and
-    /// counted for CMM utilisation. Empty means every program in the database.
+    /// Extra programs picked by hand. With <see cref="ShownProgramPattern"/>, these (plus the daily-sample and masterpart
+    /// programs) are shown and counted for CMM utilisation. Both empty means every program in the database.
     /// </summary>
     public List<string> ShownPrograms { get; set; } = new();
+
+    /// <summary>
+    /// Programs whose name matches this pattern are picked up automatically (e.g. "MHEV*" for every program run on
+    /// the department's CMM). Wildcards * and ?; separate several with ';'. Blank turns it off.
+    /// </summary>
+    public string ShownProgramPattern { get; set; } = "MHEV*";
+
+    /// <summary>True when a name pattern or a picked list limits the programs shown.</summary>
+    [JsonIgnore]
+    public bool HasProgramFilter => ShownPrograms.Count > 0 || !string.IsNullOrWhiteSpace(ShownProgramPattern);
+
+    /// <summary>True for programs picked up by the name pattern or the picked list.</summary>
+    public bool IsDepartmentProgram(string program) =>
+        ShownPrograms.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+        Analysis.ProgramMatcher.Matches(program, ShownProgramPattern);
 
     /// <summary>Which last-op fixture is expected on each MC_DATE. Samples on another fixture are not counted.</summary>
     public FixtureSchedule FixtureSchedule { get; set; } = new();
@@ -43,8 +58,8 @@ public sealed class AppSettings
     /// <summary>True when the program should be shown: in the picked list (or the list is empty), a sample program or the masterpart.</summary>
     public bool IsShownProgram(string program)
     {
-        if (ShownPrograms.Count == 0) return true;
-        if (ShownPrograms.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase))) return true;
+        if (!HasProgramFilter) return true;
+        if (IsDepartmentProgram(program)) return true;
         if (MasterpartPrograms.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase))) return true;
         return SampleRules.Any(r => r.Enabled && r.MatchesProgram(program));
     }
