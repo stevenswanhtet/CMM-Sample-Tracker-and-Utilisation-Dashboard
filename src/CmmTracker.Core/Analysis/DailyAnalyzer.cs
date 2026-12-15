@@ -47,17 +47,20 @@ public static class DailyAnalyzer
             .OrderBy(p => p.Program, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Day)
             .ToList();
 
-        // Daily sample rows.
+        // Daily sample rows. Parts on the wrong fixture for their MC_DATE are kept aside, not counted.
         var samples = new List<SampleRow>();
+        var wrongFixture = new List<SampleRow>();
         foreach (var group in classified.Where(c => c.Rule is not null).GroupBy(c => (c.Day, Rule: c.Rule!)))
         {
             var expected = group.Key.Rule.MachineList;
+            var expectedFixture = group.Key.Rule.CheckFixture ? settings.FixtureSchedule.ExpectedFor(group.Key.Day) : null;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in group.OrderBy(c => c.Part.MeasureDate ?? DateTime.MaxValue).ThenBy(c => c.Part.PartId))
             {
                 var (machine, fixture) = fields.ReadMachineAndFixture(c.Part);
-                var dup = machine.Length > 0 && !seen.Add(machine);
-                samples.Add(new SampleRow
+                var wrong = expectedFixture is not null && fixture.Length > 0 && !string.Equals(fixture, expectedFixture, StringComparison.OrdinalIgnoreCase);
+                var dup = !wrong && machine.Length > 0 && !seen.Add(machine);
+                (wrong ? wrongFixture : samples).Add(new SampleRow
                 {
                     ProductionDay = c.Day,
                     Rule = group.Key.Rule.Name,
@@ -78,6 +81,7 @@ public static class DailyAnalyzer
         samples = samples.OrderBy(s => s.ProductionDay).ThenBy(s => s.Rule).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate).ToList();
 
         var samplesByDayRule = samples.ToLookup(s => (s.ProductionDay, s.Rule));
+        var wrongByDayRule = wrongFixture.ToLookup(s => (s.ProductionDay, s.Rule));
         var partsByDay = classified.ToLookup(c => c.Day);
 
         var days = new List<DaySummary>();
@@ -85,7 +89,8 @@ public static class DailyAnalyzer
         var lastDay = to > today ? today : to;
         for (var day = from; day <= lastDay; day = day.AddDays(1))
         {
-            var ruleResults = rules.Select(r => EvaluateRule(r, samplesByDayRule[(day, r.Name)].ToList())).ToList();
+            var ruleResults = rules.Select(r => EvaluateRule(r, samplesByDayRule[(day, r.Name)].ToList(), wrongByDayRule[(day, r.Name)].ToList(),
+                r.CheckFixture ? settings.FixtureSchedule.ExpectedFor(day) : null)).ToList();
 
             var dayParts = partsByDay[day].ToList();
             var masterparts = masterSet.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(program =>
@@ -108,6 +113,10 @@ public static class DailyAnalyzer
                 Rules = ruleResults,
                 Masterparts = masterparts,
                 ProgramsRun = dayParts.Select(c => c.Part.Program).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                OtherPrograms = dayParts.Where(c => c.Rule is null && !c.IsMasterpart)
+                    .GroupBy(c => c.Part.Program, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => new ProgramDayCount(g.Key, day, g.Count(), false, null))
+                    .OrderByDescending(p => p.Parts).ThenBy(p => p.Program, StringComparer.OrdinalIgnoreCase).ToList(),
                 PartsMeasured = dayParts.Count,
                 Status = GetStatus(ruleResults, masterparts, day, today),
             };
@@ -127,6 +136,7 @@ public static class DailyAnalyzer
             ExtraFields = extraFields,
             Programs = programCounts.Select(p => p.Program).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
             PartsWithoutProductionDate = noDate,
+            WrongFixtureSamples = wrongFixture,
         };
     }
 
@@ -149,7 +159,7 @@ public static class DailyAnalyzer
         return inDay ? Shift.Day : Shift.Night;
     }
 
-    private static RuleDayResult EvaluateRule(SampleRule rule, List<SampleRow> samples)
+    private static RuleDayResult EvaluateRule(SampleRule rule, List<SampleRow> samples, List<SampleRow> wrong, string? expectedFixture)
     {
         var expected = rule.MachineList;
         int measured;
@@ -186,6 +196,9 @@ public static class DailyAnalyzer
         return new RuleDayResult
         {
             MachineChecks = checks,
+            ExpectedFixture = expectedFixture,
+            WrongFixtureParts = wrong.Count,
+            WrongFixtures = wrong.Select(w => w.Fixture).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList(),
             Rule = rule.Name,
             Required = required,
             Measured = measured,

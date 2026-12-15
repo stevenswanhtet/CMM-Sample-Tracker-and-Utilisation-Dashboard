@@ -1,7 +1,7 @@
 <Window x:Class="CmmTracker.App.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Height="640" Width="860" MinWidth="700" MinHeight="520"
+        Title="Settings" Height="740" Width="900" MinWidth="700" MinHeight="520"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13" Background="{StaticResource WindowBackBrush}">
     <Window.Resources>
         <Style TargetType="TextBox">
@@ -145,6 +145,44 @@
                         <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. 30.1, 30.2, 30.3 …). Leave it blank to count one sample per different machine.
                         Masterpart programs are never counted as samples.
                     </TextBlock>
+                    <GroupBox DockPanel.Dock="Bottom" Header="Fixture due each day" Margin="0,12,0,0" Padding="8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="300"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <CheckBox x:Name="FixtureEnabled" Content="Only count samples on the fixture due for their MC_DATE" Margin="0,0,0,6"/>
+                                <CheckBox x:Name="FixtureAlternate" Content="Alternate fixtures every day" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Fixtures in order" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox x:Name="FixtureNames" Width="100" Margin="0"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Help}" Margin="0"
+                                           Text="Each row fixes the fixture from that date on, then it alternates. Add a row when the rotation changes. Parts on any other fixture are left out of the samples and noted on the day."/>
+                                <TextBlock x:Name="FixturePreview" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <DockPanel Grid.Column="2">
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button Content="Add change" Click="AddFixtureChange_Click" Margin="0,0,6,0"/>
+                                    <Button Content="Remove selected" Click="RemoveFixtureChange_Click"/>
+                                </StackPanel>
+                                <DataGrid x:Name="FixtureGrid" IsReadOnly="False" CanUserAddRows="False" Height="110" CellEditEnding="FixtureGrid_CellEditEnding">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Header="From date" Width="*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <DatePicker SelectedDate="{Binding Date, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" SelectedDateChanged="FixtureDate_Changed"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Fixture" Binding="{Binding Fixture}" Width="70"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Grid>
+                    </GroupBox>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Add rule" Click="AddRule_Click" Margin="0,0,6,0"/>
                         <Button Content="Remove selected" Click="RemoveRule_Click"/>
@@ -185,7 +223,7 @@
                         <CheckBox x:Name="ShowArchived" Content="Show archived" VerticalAlignment="Center" Margin="12,0,0,0" Checked="ProgramSearch_TextChanged" Unchecked="ProgramSearch_TextChanged"/>
                         <CheckBox x:Name="ShowTickedOnly" Content="Ticked only" VerticalAlignment="Center" Margin="12,0,0,0" Checked="ProgramSearch_TextChanged" Unchecked="ProgramSearch_TextChanged"/>
                     </StackPanel>
-                    <TextBlock x:Name="ProgramsStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock x:Name="ProgramsStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
                     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
                         <ListBox x:Name="ProgramList" BorderThickness="0">
                             <ListBox.ItemTemplate>

@@ -16,6 +16,7 @@ public partial class SettingsWindow : Window
     private readonly ObservableCollection<string> _extraFields;
     private readonly ObservableCollection<string> _shownPrograms;
     private readonly ObservableCollection<ProgramCycleTime> _cycleTimes;
+    private readonly ObservableCollection<FixtureChangeRow> _fixtureChanges;
     private IReadOnlyList<string>? _dbPrograms;
     private IReadOnlyList<string>? _dbFields;
 
@@ -45,6 +46,19 @@ public partial class SettingsWindow : Window
         DateFormat.Text = settings.ProductionDateFormat;
         _extraFields = new ObservableCollection<string>(settings.TraceFields.ExtraClean);
         ExtraFieldList.ItemsSource = _extraFields;
+
+        var fx = settings.FixtureSchedule;
+        FixtureEnabled.IsChecked = fx.Enabled;
+        FixtureAlternate.IsChecked = fx.AlternateDaily;
+        FixtureNames.Text = string.Join(", ", fx.Fixtures);
+        _fixtureChanges = new ObservableCollection<FixtureChangeRow>(fx.ChangePoints.Select(c => new FixtureChangeRow { Date = c.Date.ToDateTime(TimeOnly.MinValue), Fixture = c.Fixture }));
+        FixtureGrid.ItemsSource = _fixtureChanges;
+        FixtureEnabled.Checked += (_, _) => UpdateFixturePreview();
+        FixtureEnabled.Unchecked += (_, _) => UpdateFixturePreview();
+        FixtureAlternate.Checked += (_, _) => UpdateFixturePreview();
+        FixtureAlternate.Unchecked += (_, _) => UpdateFixturePreview();
+        FixtureNames.TextChanged += (_, _) => UpdateFixturePreview();
+        UpdateFixturePreview();
 
         _rules = new ObservableCollection<SampleRule>(settings.SampleRules);
         RulesGrid.ItemsSource = _rules;
@@ -88,6 +102,8 @@ public partial class SettingsWindow : Window
         _settings.TraceFields.Extra = _extraFields.ToList();
 
         _settings.SampleRules = _rules.Where(r => !string.IsNullOrWhiteSpace(r.Name)).ToList();
+        FixtureGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        _settings.FixtureSchedule = ReadFixtureSchedule();
         _settings.MasterpartPrograms = _programs.Where(p => p.IsSelected).Select(p => p.Name).Take(1).ToList();
 
         _settings.DefaultDays = ParseInt(DefaultDays.Text, _settings.DefaultDays, 1, 366);
@@ -101,6 +117,52 @@ public partial class SettingsWindow : Window
         _settings.FetchPaddingDays = ParseInt(PaddingDays.Text, _settings.FetchPaddingDays, 0, 60);
         _settings.FallBackToMeasureDate = FallBack.IsChecked == true;
     }
+
+    private FixtureSchedule ReadFixtureSchedule() => new()
+    {
+        Enabled = FixtureEnabled.IsChecked == true,
+        AlternateDaily = FixtureAlternate.IsChecked == true,
+        Fixtures = FixtureNames.Text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(f => f.ToUpperInvariant()).Distinct().ToList(),
+        ChangePoints = _fixtureChanges.Where(c => c.Date is not null && !string.IsNullOrWhiteSpace(c.Fixture))
+            .GroupBy(c => c.Date!.Value.Date).Select(g => g.Last())
+            .Select(c => new FixtureChangePoint { Date = DateOnly.FromDateTime(c.Date!.Value), Fixture = c.Fixture.Trim().ToUpperInvariant() })
+            .OrderBy(c => c.Date).ToList(),
+    };
+
+    private void UpdateFixturePreview()
+    {
+        if (FixturePreview is null || _fixtureChanges is null) return;
+        var schedule = ReadFixtureSchedule();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        FixturePreview.Text = !schedule.Enabled
+            ? "Off: samples on any fixture count, and mixed fixtures are flagged."
+            : schedule.ExpectedFor(today) is { } t
+                ? $"Today ({today:dd/MM}): {t}   ·   Tomorrow: {schedule.ExpectedFor(today.AddDays(1))}   ·   Yesterday: {schedule.ExpectedFor(today.AddDays(-1))}"
+                : "Add a row saying which fixture is due on a date.";
+    }
+
+    private void AddFixtureChange_Click(object sender, RoutedEventArgs e)
+    {
+        var schedule = ReadFixtureSchedule();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var due = schedule.ExpectedFor(today) ?? schedule.Fixtures.FirstOrDefault() ?? "F1";
+        var row = new FixtureChangeRow { Date = DateTime.Today, Fixture = due };
+        _fixtureChanges.Add(row);
+        FixtureGrid.SelectedItem = row;
+        UpdateFixturePreview();
+    }
+
+    private void RemoveFixtureChange_Click(object sender, RoutedEventArgs e)
+    {
+        if (FixtureGrid.SelectedItem is FixtureChangeRow row) _fixtureChanges.Remove(row);
+        UpdateFixturePreview();
+    }
+
+    private void FixtureGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e) =>
+        Dispatcher.BeginInvoke(UpdateFixturePreview);
+
+    private void FixtureDate_Changed(object? sender, SelectionChangedEventArgs e) => UpdateFixturePreview();
 
     private void Combined_Changed(object sender, RoutedEventArgs e)
     {
@@ -395,4 +457,10 @@ public sealed class ProgramChoice : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+public sealed class FixtureChangeRow
+{
+    public DateTime? Date { get; set; }
+    public string Fixture { get; set; } = "F1";
 }

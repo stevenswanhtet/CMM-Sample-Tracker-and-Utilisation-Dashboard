@@ -40,8 +40,8 @@ public sealed class DemoPartDataSource : IPartDataSource
         for (var day = fromInclusive.Date; day < toExclusive; day = day.AddDays(1))
         {
             var rnd = new Random(day.DayOfYear * 7919 + day.Year);
-            var dayIndex = (int)(day - new DateTime(2024, 1, 1)).TotalDays;
-            var fixture = dayIndex % 2 == 0 ? "F1" : "F2";
+            // Follows the default fixture schedule (F1 on 15/12/2026, alternating daily).
+            var fixture = new Settings.FixtureSchedule().ExpectedFor(DateOnly.FromDateTime(day)) ?? "F1";
 
             void Add(string program, string machine, string fix, DateTime measured, string? mcDate)
             {

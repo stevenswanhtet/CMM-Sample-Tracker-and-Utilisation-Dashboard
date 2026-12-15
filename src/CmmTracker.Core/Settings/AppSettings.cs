@@ -18,6 +18,9 @@ public sealed class AppSettings
     /// </summary>
     public List<string> ShownPrograms { get; set; } = new();
 
+    /// <summary>Which last-op fixture is expected on each MC_DATE. Samples on another fixture are not counted.</summary>
+    public FixtureSchedule FixtureSchedule { get; set; } = new();
+
     /// <summary>Day shift starts at this hour; the whole day runs from here to the same time next day.</summary>
     public int DayShiftStartHour { get; set; } = 6;
 
@@ -244,4 +247,55 @@ public sealed class ProgramCycleTime
 {
     public string Program { get; set; } = "";
     public double Minutes { get; set; }
+}
+
+/// <summary>
+/// The fixture the last op should use on each production day. Each change point fixes the fixture from its date on;
+/// with alternation the fixture then swaps every day (F1, F2, F1 …). Add a change point to correct the schedule.
+/// </summary>
+public sealed class FixtureSchedule
+{
+    public bool Enabled { get; set; } = true;
+    public bool AlternateDaily { get; set; } = true;
+    public List<string> Fixtures { get; set; } = new() { "F1", "F2" };
+    public List<FixtureChangePoint> ChangePoints { get; set; } = new() { new FixtureChangePoint { Date = new DateOnly(2026, 12, 15), Fixture = "F1" } };
+
+    /// <summary>The expected fixture for a production day, or null when the schedule is off or empty.</summary>
+    public string? ExpectedFor(DateOnly day)
+    {
+        if (!Enabled) return null;
+        var points = ChangePoints.Where(p => !string.IsNullOrWhiteSpace(p.Fixture)).OrderBy(p => p.Date).ToList();
+        if (points.Count == 0) return null;
+        var anchor = points.LastOrDefault(p => p.Date <= day) ?? points[0];
+        var fixtures = Fixtures.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim().ToUpperInvariant()).ToList();
+        var anchorFixture = anchor.Fixture.Trim().ToUpperInvariant();
+        var index = fixtures.IndexOf(anchorFixture);
+        if (!AlternateDaily || fixtures.Count < 2 || index < 0) return anchorFixture;
+        var diff = day.DayNumber - anchor.Date.DayNumber;
+        var n = fixtures.Count;
+        return fixtures[((index + diff) % n + n) % n];
+    }
+
+    /// <summary>The fixture after <paramref name="fixture"/> in the rotation.</summary>
+    public string Next(string fixture)
+    {
+        var fixtures = Fixtures.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim().ToUpperInvariant()).ToList();
+        if (fixtures.Count == 0) return fixture;
+        var i = fixtures.IndexOf(fixture.Trim().ToUpperInvariant());
+        return fixtures[(i + 1) % fixtures.Count];
+    }
+
+    /// <summary>Sets the fixture from <paramref name="day"/> on (replacing a change point on that day).</summary>
+    public void SetFrom(DateOnly day, string fixture)
+    {
+        ChangePoints.RemoveAll(p => p.Date == day);
+        ChangePoints.Add(new FixtureChangePoint { Date = day, Fixture = fixture.Trim().ToUpperInvariant() });
+        ChangePoints.Sort((a, b) => a.Date.CompareTo(b.Date));
+    }
+}
+
+public sealed class FixtureChangePoint
+{
+    public DateOnly Date { get; set; }
+    public string Fixture { get; set; } = "F1";
 }

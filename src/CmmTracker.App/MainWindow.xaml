@@ -43,45 +43,6 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Headline numbers -->
-            <UniformGrid Grid.Row="0" Rows="1" Columns="5">
-                <Border Style="{StaticResource Card}" Margin="0,0,8,0">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Days fully complete"/>
-                        <TextBlock x:Name="KpiDays" Style="{StaticResource Big}" Text="-"/>
-                        <TextBlock Style="{StaticResource Label}" Text="all samples + masterpart, one fixture"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="4,0">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Daily samples measured"/>
-                        <TextBlock x:Name="KpiSamples" Style="{StaticResource Big}" Text="-"/>
-                        <TextBlock x:Name="KpiSamplesSub" Style="{StaticResource Label}" Text="finished days only"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="4,0">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Masterpart run"/>
-                        <TextBlock x:Name="KpiMaster" Style="{StaticResource Big}" Text="-"/>
-                        <TextBlock x:Name="KpiMasterSub" Style="{StaticResource Label}" Text="days the masterpart was run"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="4,0">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Mixed fixture days"/>
-                        <TextBlock x:Name="KpiFixture" Style="{StaticResource Big}" Text="-"/>
-                        <TextBlock Style="{StaticResource Label}" Text="last-op samples from F1 and F2"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="8,0,0,0">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Night shift samples"/>
-                        <TextBlock x:Name="KpiNight" Style="{StaticResource Big}" Text="-"/>
-                        <TextBlock x:Name="KpiNightSub" Style="{StaticResource Label}" Text="measured past midnight or late"/>
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
-
             <!-- Day strip: one tile per day, oldest on the left -->
             <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,10" Padding="10,8">
                 <DockPanel>
@@ -159,8 +120,9 @@
                                                         <Run Text="  ·  Parts on program:"/>
                                                         <Run Text="{Binding TotalParts, Mode=OneWay}"/>
                                                     </TextBlock>
-                                                    <Border Visibility="{Binding FixtureMixed, Converter={StaticResource BoolToVis}}" Background="{StaticResource WarnBackBrush}" CornerRadius="4" Padding="6,3" Margin="0,0,0,6">
-                                                        <TextBlock Text="Mixed fixtures on the last op today" Foreground="{StaticResource WarnBrush}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding ExpectedFixtureText}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                                                    <Border Visibility="{Binding FixtureIssue, Converter={StaticResource BoolToVis}}" Background="{StaticResource WarnBackBrush}" CornerRadius="4" Padding="6,3" Margin="0,0,0,6">
+                                                        <TextBlock Text="{Binding FixtureText}" Foreground="{StaticResource WarnBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                     </Border>
                                                     <ItemsControl ItemsSource="{Binding MachineChecks}">
                                                         <ItemsControl.ItemsPanel>
@@ -201,6 +163,27 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <DockPanel Margin="0,10,0,4">
+                                    <Button x:Name="SwitchFixtureButton" DockPanel.Dock="Right" Content="Change fixture from this day…" Click="SwitchFixture_Click" Margin="0" Padding="8,2"
+                                            ToolTip="Use when the fixture rotation changes. The new fixture applies from this day and keeps alternating after it."/>
+                                    <TextBlock x:Name="FixtureDueText" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Text="Other programs run this day" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                                <ItemsControl x:Name="OtherProgramsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="2,3">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}">
+                                                        <Run Text="{Binding Parts, Mode=OneWay}"/><Run Text=" part(s)"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Program}"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="NoOtherProgramsText" Text="No other programs from your list were run." Style="{StaticResource Label}"/>
                                 <TextBlock x:Name="NoMasterText" Text="No masterpart program picked yet. Choose one in Settings › Masterpart." Style="{StaticResource Label}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </ScrollViewer>

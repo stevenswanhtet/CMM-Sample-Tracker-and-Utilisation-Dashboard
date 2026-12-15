@@ -49,7 +49,8 @@ public partial class PickListWindow : Window
     private void UpdateSummary()
     {
         var sel = Selected;
-        Summary.Text = sel.Count == 0 ? "Nothing ticked" : $"{sel.Count} ticked: {string.Join(", ", sel)}";
+        Summary.Text = sel.Count == 0 ? "Nothing ticked" : $"{sel.Count} ticked";
+        Summary.ToolTip = sel.Count == 0 ? null : string.Join("\n", sel);
     }
 
     private void Ok_Click(object sender, RoutedEventArgs e) => DialogResult = true;

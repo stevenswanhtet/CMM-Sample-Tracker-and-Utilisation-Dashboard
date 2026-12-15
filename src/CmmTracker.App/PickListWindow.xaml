@@ -10,12 +10,13 @@
             <TextBlock Text="Search" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <TextBox x:Name="Search" Padding="4,3" TextChanged="Filter_Changed"/>
         </DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-            <TextBlock x:Name="Summary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <!-- Buttons are docked first so a long summary can never push them out of the window. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="OK" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Ok_Click"/>
                 <Button Content="Cancel" IsCancel="True"/>
             </StackPanel>
+            <TextBlock x:Name="Summary" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
         </DockPanel>
         <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
             <ListBox x:Name="List" BorderThickness="0">

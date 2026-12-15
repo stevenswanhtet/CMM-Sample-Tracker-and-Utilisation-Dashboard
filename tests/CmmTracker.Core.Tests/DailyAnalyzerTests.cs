@@ -80,11 +80,13 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
-    public void MixedFixture_IsWarning()
+    public void MixedFixture_IsWarning_WhenScheduleOff()
     {
         var parts = FullDay(Day1, "F1");
         parts.Add(Part("TMH OP30", "OP30-1", "F2", Day1.ToDateTime(new TimeOnly(15, 0)), Day1.ToString("dd/MM/yyyy")));
-        var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
+        var settings = Settings("TMH MASTER");
+        settings.FixtureSchedule.Enabled = false;
+        var day = DailyAnalyzer.Analyze(parts, settings, Day1, Day1, Day1.AddDays(5)).Days.Single();
         Assert.Equal(DayStatus.Warning, day.Status);
         Assert.True(day.Rules.Single(r => r.Rule == "TMH").FixtureMixed);
         Assert.Equal("F1 + F2", day.Rules.Single(r => r.Rule == "TMH").FixtureText);
@@ -165,8 +167,9 @@ public class DailyAnalyzerTests
         var r = DailyAnalyzer.Analyze(parts, settings, from, to, new DateOnly(2026, 12, 15));
         Assert.Equal(30, r.Days.Count);
         Assert.True(r.Days.Count(d => d.Status == DayStatus.Ok) > 15);
-        Assert.Contains(r.Days, d => d.AnyFixtureMixed);
-        Assert.All(r.Days.Where(d => !d.AnyFixtureMixed), d => Assert.True(d.Rules.All(x => x.Fixtures.Count <= 1)));
+        Assert.NotEmpty(r.WrongFixtureSamples);
+        Assert.All(r.Days, d => Assert.True(d.Rules.All(x => x.Fixtures.Count <= 1)));
+        Assert.All(r.Samples, s => Assert.Equal(settings.FixtureSchedule.ExpectedFor(s.ProductionDay), s.Fixture));
     }
 
     [Fact]
@@ -210,6 +213,7 @@ public class DailyAnalyzerTests
     {
         var settings = Settings();
         settings.TraceFields.MachineAndFixtureCombined = true;
+        settings.FixtureSchedule.Enabled = false;
         settings.SampleRules[0].Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6";
         var mc = Day1.ToString("dd/MM/yyyy");
         var parts = Enumerable.Range(1, 6).Select(m =>
@@ -222,6 +226,58 @@ public class DailyAnalyzerTests
         Assert.True(tmh.FixtureMixed);
         Assert.Equal("F1 + F2", tmh.FixtureText);
         Assert.DoesNotContain("FIXTURE", settings.TraceFields.All());
+    }
+
+    [Fact]
+    public void WrongFixtureForDay_IsNotCounted()
+    {
+        // Default schedule: F1 on 15/12/2026, alternating, so 01/12/2026 (14 days earlier) is F1 and 02/12 is F2.
+        var day2 = Day1.AddDays(1);
+        var parts = FullDay(day2, "F1"); // all on F1 but F2 is due
+        parts.Add(Part("TMH OP30", "OP30-1", "F2", day2.ToDateTime(new TimeOnly(15, 0)), day2.ToString("dd/MM/yyyy")));
+        var settings = Settings("TMH MASTER");
+        var r = DailyAnalyzer.Analyze(parts, settings, day2, day2, day2.AddDays(5));
+        var tmh = r.Days.Single().Rules.Single(x => x.Rule == "TMH");
+        Assert.Equal("F2", tmh.ExpectedFixture);
+        Assert.Equal(1, tmh.Measured);
+        Assert.Equal(6, tmh.WrongFixtureParts);
+        Assert.Equal(new[] { "F1" }, tmh.WrongFixtures);
+        Assert.DoesNotContain(r.Samples, s => s.Fixture == "F1");
+        Assert.Contains("not counted", r.Days.Single().Issues);
+    }
+
+    [Fact]
+    public void FixtureSchedule_AlternatesAndCanBeChanged()
+    {
+        var s = new FixtureSchedule();
+        var today = new DateOnly(2026, 12, 15);
+        Assert.Equal("F1", s.ExpectedFor(today));
+        Assert.Equal("F2", s.ExpectedFor(today.AddDays(1)));
+        Assert.Equal("F1", s.ExpectedFor(today.AddDays(2)));
+        Assert.Equal("F2", s.ExpectedFor(today.AddDays(-1)));
+        // A change on the 17th: F2 instead of F1, then alternating from there.
+        s.SetFrom(today.AddDays(2), "f2");
+        Assert.Equal("F2", s.ExpectedFor(today.AddDays(1)));
+        Assert.Equal("F2", s.ExpectedFor(today.AddDays(2)));
+        Assert.Equal("F1", s.ExpectedFor(today.AddDays(3)));
+        Assert.Equal("F1", s.ExpectedFor(today));
+        Assert.Equal("F1", s.Next("F2"));
+        s.Enabled = false;
+        Assert.Null(s.ExpectedFor(today));
+        var json = new AppSettings { FixtureSchedule = new FixtureSchedule() }.ToJson();
+        Assert.Equal("F1", AppSettings.FromJson(json).FixtureSchedule.ExpectedFor(today));
+    }
+
+    [Fact]
+    public void OtherPrograms_ListsNonSampleNonMasterPrograms()
+    {
+        var parts = FullDay(Day1, "F1");
+        var t = Day1.ToDateTime(new TimeOnly(10, 0));
+        parts.Add(Part("TMH OP10", "10.1", "F1", t, Day1.ToString("dd/MM/yyyy")));
+        parts.Add(Part("TMH OP10", "10.2", "F2", t, Day1.ToString("dd/MM/yyyy")));
+        parts.Add(Part("CLH OP10", "10.3", "F1", t, Day1.ToString("dd/MM/yyyy")));
+        var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
+        Assert.Equal(new[] { ("TMH OP10", 2), ("CLH OP10", 1) }, day.OtherPrograms.Select(p => (p.Program, p.Parts)));
     }
 
     [Fact]

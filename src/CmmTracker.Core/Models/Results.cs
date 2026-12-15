@@ -59,7 +59,17 @@ public sealed class RuleDayResult
     public IReadOnlyList<MachineCheck> MachineChecks { get; init; } = Array.Empty<MachineCheck>();
 
     public string CountText => $"{Measured}/{Required}";
-    public string FixtureText => Fixtures.Count == 0 ? "-" : string.Join(" + ", Fixtures);
+    public string FixtureText => (Fixtures.Count == 0 ? ExpectedFixture ?? "-" : string.Join(" + ", Fixtures))
+                                 + (WrongFixtureParts > 0 ? $" ({WrongFixtureParts} on {string.Join("/", WrongFixtures)} not counted)" : "");
+
+    /// <summary>The fixture expected for this production day, when the fixture schedule is on.</summary>
+    public string? ExpectedFixture { get; init; }
+
+    /// <summary>Parts on the program measured from the wrong fixture for the day. They are not counted as samples.</summary>
+    public int WrongFixtureParts { get; init; }
+    public IReadOnlyList<string> WrongFixtures { get; init; } = Array.Empty<string>();
+    public bool FixtureIssue => FixtureMixed || WrongFixtureParts > 0;
+    public string ExpectedFixtureText => ExpectedFixture is null ? "" : $"Expected fixture: {ExpectedFixture}";
 }
 
 public sealed record MachineCheck(string Machine, bool Measured, int Parts, string Fixture);
@@ -88,6 +98,9 @@ public sealed class DaySummary
     public bool MasterpartRan => Masterparts.Count > 0 && Masterparts.All(m => m.Ran);
     public int MasterpartRuns => Masterparts.Sum(m => m.Runs);
     public int ProgramsRun { get; init; }
+
+    /// <summary>Programs run that day other than the daily-sample and masterpart programs.</summary>
+    public IReadOnlyList<ProgramDayCount> OtherPrograms { get; init; } = Array.Empty<ProgramDayCount>();
     public int PartsMeasured { get; init; }
     public int NightShiftSamples => Rules.Sum(r => r.Samples.Count(s => s.NightShift));
     public bool AnyFixtureMixed => Rules.Any(r => r.FixtureMixed);
@@ -119,6 +132,7 @@ public sealed class DaySummary
                     issues.Add($"{r.Rule} {r.CountText}{missing}");
                 }
                 if (r.FixtureMixed) issues.Add($"{r.Rule} mixed fixtures {r.FixtureText}");
+                if (r.WrongFixtureParts > 0) issues.Add($"{r.Rule} {r.WrongFixtureParts} part(s) on {string.Join("/", r.WrongFixtures)} not counted (expected {r.ExpectedFixture})");
             }
             if (MasterpartConfigured)
             {
@@ -145,6 +159,9 @@ public sealed class AnalysisResult
     public IReadOnlyList<string> ExtraFields { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Programs { get; init; } = Array.Empty<string>();
     public int PartsWithoutProductionDate { get; init; }
+
+    /// <summary>Parts on a sample program measured from the wrong fixture for their day (not counted).</summary>
+    public IReadOnlyList<SampleRow> WrongFixtureSamples { get; init; } = Array.Empty<SampleRow>();
 
     // Headline numbers, counted over finished days only (today is still in progress).
     public int DaysComplete => Days.Count(d => d.Status == DayStatus.Ok);

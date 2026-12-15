@@ -3,7 +3,8 @@
 A Windows desktop dashboard that reads QC-Calc's SQL Server database and shows, for each production day:
 
 - **Daily samples**: whether the required last-op samples were measured (by default 6 TMH from the OP30 machines and 6 CLH from the OP20 machines), which machines are missing, and any extra samples.
-- **Fixture check**: a flag when one day's last-op samples come from more than one fixture (F1 and F2 mixed).
+- **Fixture due each day**: the last-op fixture alternates daily (F1 on 15/12/2026, then F2, F1 …). Parts on the wrong fixture for their MC_DATE are not counted as samples and are noted on the day. Change the rotation in *Settings › Daily samples*, or with *Change fixture from this day…* in the day panel. With the schedule off, a day mixing fixtures is flagged instead.
+- **Other programs**: click a day to see which other programs from your list were run that day.
 - **Bar chart**: samples measured per day for each daily-sample program (e.g. TMH and CLH) against the required count. Hover a day for details, click it to select it.
 - **Masterpart**: whether the masterpart program you pick was run that day, how many times and when.
 - **Programs run**: a bar chart of parts per program, plus parts per program per day. Only the programs your department uses are shown (pick them in Settings).

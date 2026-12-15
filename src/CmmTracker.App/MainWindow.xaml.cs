@@ -134,22 +134,7 @@ public partial class MainWindow : Window
 
     private void Render(AnalysisResult r)
     {
-        // Headline numbers.
-        KpiDays.Text = r.DaysFinished == 0 ? "-" : $"{r.DaysComplete} / {r.DaysFinished}";
-        KpiDays.Foreground = r.DaysComplete == r.DaysFinished ? Brushes2.Get("OkBrush") : Brushes2.Get("BadBrush");
-        KpiSamples.Text = r.SamplesRequired == 0 ? "-" : $"{r.SamplesMeasured} / {r.SamplesRequired}";
-        KpiSamplesSub.Text = r.SamplesRequired == 0 ? "finished days only" : $"{100.0 * r.SamplesMeasured / r.SamplesRequired:0.#}% of required, finished days";
-        KpiSamples.Foreground = r.SamplesMeasured >= r.SamplesRequired ? Brushes2.Get("OkBrush") : Brushes2.Get("BadBrush");
         var masterConfigured = _settings.MasterpartPrograms.Count > 0;
-        KpiMaster.Text = masterConfigured ? $"{r.MasterpartDays} / {r.Days.Count}" : "Not set";
-        KpiMaster.Foreground = !masterConfigured ? Brushes2.Get("MutedBrush") : r.MasterpartDays == r.Days.Count ? Brushes2.Get("OkBrush") : Brushes2.Get("BadBrush");
-        KpiMasterSub.Text = masterConfigured ? "days the masterpart was run" : "pick the program in Settings";
-        KpiFixture.Text = r.FixtureMixDays.ToString();
-        KpiFixture.Foreground = r.FixtureMixDays == 0 ? Brushes2.Get("OkBrush") : Brushes2.Get("WarnBrush");
-        var night = r.Samples.Count(s => s.NightShift);
-        KpiNight.Text = night.ToString();
-        KpiNightSub.Text = r.Samples.Count == 0 ? "measured past midnight or late" : $"{100.0 * night / r.Samples.Count:0}% of samples";
-
         DayStrip.ItemsSource = r.Days.Reverse().ToList();
 
         RenderSampleChart(r);
@@ -326,7 +311,7 @@ public partial class MainWindow : Window
             {
                 Header = $"{r.RuleNames[i]} fixture",
                 Binding = new Binding($"Rules[{i}].FixtureText"),
-                CellStyle = FlagStyle($"Rules[{i}].FixtureMixed", true, "WarnBackBrush", "WarnBrush"),
+                CellStyle = FlagStyle($"Rules[{i}].FixtureIssue", true, "WarnBackBrush", "WarnBrush"),
             });
         }
         DaysGrid.Columns.Add(new DataGridTextColumn
@@ -427,6 +412,7 @@ public partial class MainWindow : Window
             DetailTitle.Text = "Select a day";
             DetailIssues.Text = "";
             RuleCards.ItemsSource = null;
+            OtherProgramsList.ItemsSource = null;
             MasterCards.ItemsSource = null;
             return;
         }
@@ -434,8 +420,38 @@ public partial class MainWindow : Window
         DetailTitle.Foreground = Brushes2.ForStatus(day.Status, false);
         DetailIssues.Text = day.Issues;
         RuleCards.ItemsSource = day.Rules;
+        OtherProgramsList.ItemsSource = day.OtherPrograms;
+        NoOtherProgramsText.Visibility = day.OtherPrograms.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var due = _settings.FixtureSchedule.ExpectedFor(day.Day);
+        FixtureDueText.Text = due is null ? "Fixture schedule is off" : $"Fixture due on {day.Day:dd/MM}: {due}";
+        SwitchFixtureButton.Visibility = _settings.FixtureSchedule.Enabled ? Visibility.Visible : Visibility.Collapsed;
         MasterCards.ItemsSource = day.Masterparts;
         NoMasterText.Visibility = day.MasterpartConfigured ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void SwitchFixture_Click(object sender, RoutedEventArgs e)
+    {
+        if (DaysGrid.SelectedItem is not DaySummary day) return;
+        var schedule = _settings.FixtureSchedule;
+        var current = schedule.ExpectedFor(day.Day);
+        if (current is null) return;
+        var next = schedule.Next(current);
+        var answer = MessageBox.Show(this,
+            $"The schedule says {current} on {day.Day:ddd dd/MM/yyyy}.\n\nUse {next} from this day instead? It will keep alternating daily after that. You can undo it in Settings › Daily samples.",
+            "Change fixture", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        schedule.SetFrom(day.Day, next);
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Settings could not be saved: " + ex.Message, "Change fixture", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        var selected = day.Day;
+        await RefreshAsync();
+        if (_result?.Days.FirstOrDefault(d => d.Day == selected) is { } again) SelectDay(again);
     }
 
     private void DayTile_Click(object sender, RoutedEventArgs e)
