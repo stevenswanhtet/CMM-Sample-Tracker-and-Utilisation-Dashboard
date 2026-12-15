@@ -87,6 +87,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <TextBlock Grid.ColumnSpan="2" Style="{StaticResource Help}"
@@ -104,10 +105,25 @@
                         <TextBox x:Name="DateFormat" Margin="0,0,0,2"/>
                         <TextBlock Style="{StaticResource Help}" Text="Leave blank to read common formats (dd/MM/yyyy, yyyy-MM-dd, yyyyMMdd…). Set it, e.g. MM/dd/yyyy, if dates are read wrongly."/>
                     </StackPanel>
-                    <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal">
+                    <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,12">
                         <Button Content="Load names from database" Click="LoadFields_Click" Margin="0"/>
                         <TextBlock x:Name="FieldsStatus" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource MutedBrush}"/>
                     </StackPanel>
+                    <TextBlock Grid.Row="7" Text="Extra trace fields" Style="{StaticResource FieldLabel}"/>
+                    <StackPanel Grid.Row="7" Grid.Column="1">
+                        <TextBlock Style="{StaticResource Help}" Text="Any other trace fields to show as columns on the Samples tab and in the export, e.g. operator or batch. Pick them from the database or type a name and press Add."/>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Pick from database…" Click="PickExtraFields_Click" Margin="6,0,0,0"/>
+                            <Button DockPanel.Dock="Right" Content="Add" Click="AddExtraField_Click" Margin="6,0,0,0"/>
+                            <ComboBox x:Name="ExtraFieldInput" IsEditable="True" Margin="0"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="8" Grid.Column="1">
+                        <Button DockPanel.Dock="Right" Content="Remove" Click="RemoveExtraField_Click" VerticalAlignment="Top" Margin="6,0,0,0"/>
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White" MinHeight="80">
+                            <ListBox x:Name="ExtraFieldList" BorderThickness="0" SelectionMode="Extended"/>
+                        </Border>
+                    </DockPanel>
                 </Grid>
             </TabItem>
 
@@ -115,7 +131,8 @@
             <TabItem Header="  Daily samples  ">
                 <DockPanel Margin="16">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}">
-                        One row per daily sample requirement. <Bold>Program pattern</Bold> picks the last-op QC-Calc file(s) by name: * matches anything, separate several patterns with ;.
+                        One row per daily sample requirement. Press <Bold>Pick…</Bold> to choose the last-op program(s) from the database.
+                        <Bold>Pattern</Bold> is optional and also matches programs by name: * matches anything, separate several with ;.
                         <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. OP30-1, OP30-2 …). Leave it blank to count one sample per different machine.
                         Masterpart programs are never counted as samples.
                     </TextBlock>
@@ -128,8 +145,18 @@
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/>
                             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="90"/>
-                            <DataGridTextColumn Header="Program pattern" Binding="{Binding ProgramPattern}" Width="170"/>
-                            <DataGridTextColumn Header="Machines (comma separated)" Binding="{Binding Machines}" Width="*"/>
+                            <DataGridTemplateColumn Header="Programs" Width="220">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Pick…" MinWidth="0" Padding="8,0" Margin="4,0,0,0" Click="PickRulePrograms_Click" Tag="{Binding}"/>
+                                            <TextBlock Text="{Binding ProgramsText, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding ProgramsText, Mode=OneWay}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Pattern (optional)" Binding="{Binding ProgramPattern}" Width="120"/>
+                            <DataGridTextColumn Header="Machines (comma separated)" Binding="{Binding Machines}" Width="*" MinWidth="140"/>
                             <DataGridTextColumn Header="Required / day" Binding="{Binding RequiredPerDay}" Width="100"/>
                             <DataGridCheckBoxColumn Header="Flag mixed fixture" Binding="{Binding CheckFixture, UpdateSourceTrigger=PropertyChanged}"/>
                         </DataGrid.Columns>
@@ -141,7 +168,7 @@
             <TabItem Header="  Masterpart  ">
                 <DockPanel Margin="16">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
-                               Text="Tick the QC-Calc program(s) used for the masterpart. The dashboard shows whether each ticked program was run every day. Press Load to list the programs in the database."/>
+                               Text="Tick the QC-Calc program used for the masterpart. The dashboard shows whether it was run every day. Press Load to list the programs in the database."/>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                         <Button Content="Load programs" Click="LoadPrograms_Click" Margin="0,0,10,0"/>
                         <TextBlock Text="Search" VerticalAlignment="Center" Margin="0,0,6,0"/>

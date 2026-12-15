@@ -15,6 +15,7 @@ public static class DailyAnalyzer
     {
         if (to < from) (from, to) = (to, from);
         var fields = settings.TraceFields;
+        var extraFields = fields.ExtraClean;
         var rules = settings.SampleRules.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.Name)).ToList();
         var masterSet = new HashSet<string>(settings.MasterpartPrograms.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()),
             StringComparer.OrdinalIgnoreCase);
@@ -34,7 +35,7 @@ public static class DailyAnalyzer
             if (day < from || day > to) continue;
 
             var isMaster = masterSet.Contains(part.Program.Trim());
-            var rule = isMaster ? null : rules.FirstOrDefault(r => ProgramMatcher.Matches(part.Program, r.ProgramPattern));
+            var rule = isMaster ? null : rules.FirstOrDefault(r => r.MatchesProgram(part.Program));
             classified.Add(new Classified(part, day.Value, isMaster, rule));
         }
 
@@ -69,6 +70,7 @@ public static class DailyAnalyzer
                     ExpectedMachine = expected.Count == 0 || expected.Contains(machine, StringComparer.OrdinalIgnoreCase),
                     Duplicate = dup,
                     PartId = c.Part.PartId,
+                    ExtraValues = extraFields.Select(f => c.Part.GetTraceText(f) ?? "").ToArray(),
                 });
             }
         }
@@ -121,6 +123,7 @@ public static class DailyAnalyzer
             ProgramCounts = programCounts,
             Masterparts = allMasterparts.OrderByDescending(m => m.Day).ThenBy(m => m.Program).ToList(),
             RuleNames = rules.Select(r => r.Name).ToList(),
+            ExtraFields = extraFields,
             Programs = programCounts.Select(p => p.Program).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
             PartsWithoutProductionDate = noDate,
         };

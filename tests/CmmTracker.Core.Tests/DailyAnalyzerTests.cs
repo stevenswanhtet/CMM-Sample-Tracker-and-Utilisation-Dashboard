@@ -169,6 +169,31 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void PickedProgram_MatchesWithoutPattern()
+    {
+        var parts = FullDay(Day1, "F1");
+        var settings = Settings("TMH MASTER");
+        settings.SampleRules[0].ProgramPattern = "";
+        settings.SampleRules[0].Programs = new() { "tmh op30" };
+        var day = DailyAnalyzer.Analyze(parts, settings, Day1, Day1, Day1.AddDays(5)).Days.Single();
+        Assert.Equal(6, day.Rules.Single(r => r.Rule == "TMH").Measured);
+    }
+
+    [Fact]
+    public void ExtraTraceFields_AreCarriedOnSamples()
+    {
+        var parts = FullDay(Day1, "F1");
+        foreach (var p in parts) p.Trace["OPERATOR"] = new TraceValue("Ann");
+        var settings = Settings();
+        settings.TraceFields.Extra = new() { "OPERATOR", " ", "Missing field" };
+        var r = DailyAnalyzer.Analyze(parts, settings, Day1, Day1, Day1.AddDays(5));
+        Assert.Equal(new[] { "OPERATOR", "Missing field" }, r.ExtraFields);
+        Assert.All(r.Samples, s => Assert.Equal(new[] { "Ann", "" }, s.ExtraValues));
+        Assert.Contains("OPERATOR", settings.TraceFields.All());
+        Assert.Contains("Ann", CmmTracker.Core.Export.CsvExporter.Samples(r));
+    }
+
+    [Fact]
     public void Settings_RoundTripJson()
     {
         var s = Settings("A", "B");

@@ -4,7 +4,8 @@ A Windows desktop dashboard that reads QC-Calc's SQL Server database and shows, 
 
 - **Daily samples**: whether the required last-op samples were measured (by default 6 TMH from the OP30 machines and 6 CLH from the OP20 machines), which machines are missing, and any extra samples.
 - **Fixture check**: a flag when one day's last-op samples come from more than one fixture (F1 and F2 mixed).
-- **Masterpart**: whether each masterpart program you pick was run that day, how many times and when.
+- **Bar chart**: samples measured per day for each daily-sample program (e.g. TMH and CLH) against the required count. Hover a day for details, click it to select it.
+- **Masterpart**: whether the masterpart program you pick was run that day, how many times and when.
 - **Programs run**: parts measured per QC-Calc program per day.
 - **Night shift**: samples measured after midnight of their production date (or after a set hour).
 
@@ -23,9 +24,9 @@ It is one self-contained exe: nothing else needs installing. It opens with demo 
 ## First-time setup (Settings)
 
 1. **Connection**: untick *Use demo data*, enter the SQL Server, database, SQL login and password, then press *Test connection*. The password is stored encrypted for your Windows user. Use a login with read-only access; the app only runs `SELECT` queries (with `NOLOCK`, so it never blocks QC-Calc).
-2. **Trace fields**: press *Load names from database* and pick the trace fields for production date (`MC_DATE`), machine, fixture and DMC serial.
-3. **Daily samples**: one row per requirement. *Program pattern* picks the last-op QC-Calc file by name (`*TMH*OP30*`, wildcards allowed, `;` between several). *Machines* lists the expected machine names (`OP30-1, OP30-2, …`) so missing machines are named; leave it blank to just count one sample per different machine.
-4. **Masterpart**: press *Load programs* and tick the masterpart program(s).
+2. **Trace fields**: press *Load names from database* and pick the trace fields for production date (`MC_DATE`), machine, fixture and DMC serial. Under *Extra trace fields*, pick any others from the database (or type a name and press *Add*); they show as extra columns on the Samples tab and in the export.
+3. **Daily samples**: one row per requirement. Press *Pick…* to choose the last-op program(s) from the database. *Pattern* is optional and also matches programs by name (`*TMH*OP30*`, `;` between several). *Machines* lists the expected machine names (`OP30-1, OP30-2, …`) so missing machines are named; leave it blank to just count one sample per different machine.
+4. **Masterpart**: press *Load programs* and tick the masterpart program (one).
 5. **General**: days shown on open, auto refresh interval, night-shift hour, and how many extra days of parts to fetch around the range.
 
 Settings are saved to `%AppData%\CmmSampleTracker\settings.json`. Put a `settings.json` next to the exe to use that one instead (handy for sharing one setup across PCs; the password then has to be entered on each PC).

@@ -28,13 +28,13 @@ public static class CsvExporter
     public static string Samples(AnalysisResult result)
     {
         var sb = new StringBuilder();
-        Line(sb, new[] { "Production date", "Rule", "Program", "Machine", "Fixture", "DMC serial", "Measured", "Shift", "MC_DATE value", "Notes", "Part id" });
+        Line(sb, new[] { "Production date", "Rule", "Program", "Machine", "Fixture", "DMC serial", "Measured", "Shift", "MC_DATE value", "Notes", "Part id" }.Concat(result.ExtraFields));
         foreach (var s in result.Samples)
             Line(sb, new[]
             {
                 s.ProductionDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), s.Rule, s.Program, s.Machine, s.Fixture, s.Serial,
                 s.MeasureDate?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "", s.ShiftText, s.ProductionDateRaw, s.Notes, s.PartId.ToString(),
-            });
+            }.Concat(s.ExtraValues));
         return sb.ToString();
     }
 

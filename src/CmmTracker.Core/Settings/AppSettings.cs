@@ -9,7 +9,7 @@ public sealed class AppSettings
     public TraceFieldSettings TraceFields { get; set; } = new();
     public List<SampleRule> SampleRules { get; set; } = SampleRule.Defaults();
 
-    /// <summary>QC-Calc file names (qcc_file_desc) that are masterpart programs. Picked by the user in Settings.</summary>
+    /// <summary>The masterpart program (qcc_file_desc), picked by the user in Settings. The UI allows one.</summary>
     public List<string> MasterpartPrograms { get; set; } = new();
 
     /// <summary>A measurement at or after this hour (or after midnight of the production date) counts as night shift. Set to 24 to only use the after-midnight rule.</summary>
@@ -36,7 +36,7 @@ public sealed class AppSettings
     public static AppSettings CreateFirstRun() => new()
     {
         DemoMode = true,
-        MasterpartPrograms = new() { Data.DemoPartDataSource.Masterpart, Data.DemoPartDataSource.ClhMasterpart },
+        MasterpartPrograms = new() { Data.DemoPartDataSource.Masterpart },
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -111,8 +111,16 @@ public sealed class TraceFieldSettings
     public string Fixture { get; set; } = "FIXTURE";
     public string Serial { get; set; } = "DMC";
 
+    /// <summary>Any other trace fields to show as columns on the Samples tab and in the CSV export.</summary>
+    public List<string> Extra { get; set; } = new();
+
+    /// <summary>Extra fields, trimmed, without blanks or repeats.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> ExtraClean =>
+        Extra.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     public IEnumerable<string> All() =>
-        new[] { ProductionDate, Machine, Fixture, Serial }
+        new[] { ProductionDate, Machine, Fixture, Serial }.Concat(Extra)
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .Select(s => s.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase);
@@ -125,8 +133,20 @@ public sealed class SampleRule
 {
     public string Name { get; set; } = "";
 
-    /// <summary>Which QC-Calc files hold the last-op samples. Wildcards * and ?; separate several with ';'.</summary>
+    /// <summary>QC-Calc programs (exact file names) picked from the database that hold the last-op samples.</summary>
+    public List<string> Programs { get; set; } = new();
+
+    /// <summary>Optional: also match programs by name pattern. Wildcards * and ?; separate several with ';'.</summary>
     public string ProgramPattern { get; set; } = "";
+
+    [JsonIgnore]
+    public string ProgramsText => Programs.Count == 0 ? "(none picked)" : string.Join(", ", Programs);
+
+    /// <summary>True when the program is one of the picked programs or matches the pattern.</summary>
+    public bool MatchesProgram(string? program) =>
+        !string.IsNullOrWhiteSpace(program) &&
+        (Programs.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+         Analysis.ProgramMatcher.Matches(program, ProgramPattern));
 
     /// <summary>Expected machine names (trace field values). Blank means any machine counts, one sample per distinct machine.</summary>
     public string Machines { get; set; } = "";
@@ -144,7 +164,7 @@ public sealed class SampleRule
 
     public static List<SampleRule> Defaults() => new()
     {
-        new SampleRule { Name = "TMH", ProgramPattern = "*TMH*OP30*", RequiredPerDay = 6 },
-        new SampleRule { Name = "CLH", ProgramPattern = "*CLH*OP20*", RequiredPerDay = 6 },
+        new SampleRule { Name = "TMH", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, RequiredPerDay = 6 },
     };
 }

@@ -13,6 +13,9 @@ public partial class SettingsWindow : Window
     private readonly AppSettings _settings;
     private readonly ObservableCollection<SampleRule> _rules;
     private List<ProgramChoice> _programs = new();
+    private readonly ObservableCollection<string> _extraFields;
+    private IReadOnlyList<string>? _dbPrograms;
+    private IReadOnlyList<string>? _dbFields;
 
     public AppSettings Result => _settings;
 
@@ -34,11 +37,13 @@ public partial class SettingsWindow : Window
         FieldFixture.Text = settings.TraceFields.Fixture;
         FieldSerial.Text = settings.TraceFields.Serial;
         DateFormat.Text = settings.ProductionDateFormat;
+        _extraFields = new ObservableCollection<string>(settings.TraceFields.ExtraClean);
+        ExtraFieldList.ItemsSource = _extraFields;
 
         _rules = new ObservableCollection<SampleRule>(settings.SampleRules);
         RulesGrid.ItemsSource = _rules;
 
-        _programs = settings.MasterpartPrograms.Select(p => new ProgramChoice(p, true, false, "")).ToList();
+        _programs = settings.MasterpartPrograms.Take(1).Select(p => new ProgramChoice(p, true, false, "")).ToList();
         ApplyProgramFilter();
 
         DefaultDays.Text = settings.DefaultDays.ToString();
@@ -66,9 +71,10 @@ public partial class SettingsWindow : Window
         _settings.TraceFields.Fixture = FieldFixture.Text.Trim();
         _settings.TraceFields.Serial = FieldSerial.Text.Trim();
         _settings.ProductionDateFormat = DateFormat.Text.Trim();
+        _settings.TraceFields.Extra = _extraFields.ToList();
 
         _settings.SampleRules = _rules.Where(r => !string.IsNullOrWhiteSpace(r.Name)).ToList();
-        _settings.MasterpartPrograms = _programs.Where(p => p.IsSelected).Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _settings.MasterpartPrograms = _programs.Where(p => p.IsSelected).Select(p => p.Name).Take(1).ToList();
 
         _settings.DefaultDays = ParseInt(DefaultDays.Text, _settings.DefaultDays, 1, 366);
         _settings.AutoRefreshMinutes = ParseInt(AutoRefresh.Text, _settings.AutoRefreshMinutes, 0, 1440);
@@ -119,7 +125,8 @@ public partial class SettingsWindow : Window
         try
         {
             var names = await Source().GetTraceFieldNamesAsync();
-            foreach (var box in new[] { FieldDate, FieldMachine, FieldFixture, FieldSerial })
+            _dbFields = names;
+            foreach (var box in new[] { FieldDate, FieldMachine, FieldFixture, FieldSerial, ExtraFieldInput })
             {
                 var text = box.Text;
                 box.ItemsSource = names;
@@ -139,6 +146,7 @@ public partial class SettingsWindow : Window
         try
         {
             var programs = await Source().GetProgramsAsync();
+            _dbPrograms = programs.Select(p => p.Name).ToList();
             var ticked = _programs.Where(p => p.IsSelected).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _programs = programs
                 .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
@@ -158,7 +166,82 @@ public partial class SettingsWindow : Window
 
     private void ProgramSearch_TextChanged(object sender, RoutedEventArgs e) => ApplyProgramFilter();
 
-    private void ProgramTick_Changed(object sender, RoutedEventArgs e) => UpdateProgramStatus();
+    private void ProgramTick_Changed(object sender, RoutedEventArgs e)
+    {
+        // Only one masterpart program: ticking one unticks the rest.
+        if (sender is FrameworkElement { DataContext: ProgramChoice ticked } && ticked.IsSelected)
+            foreach (var other in _programs.Where(p => p != ticked && p.IsSelected)) other.IsSelected = false;
+        UpdateProgramStatus();
+    }
+
+    private async Task<IReadOnlyList<string>?> GetDbProgramsAsync()
+    {
+        if (_dbPrograms is not null) return _dbPrograms;
+        try
+        {
+            var programs = await Source().GetProgramsAsync();
+            _dbPrograms = programs.Where(p => !p.Archived).Select(p => p.Name).ToList();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not load programs from the database:\n" + ex.Message, "Programs", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        return _dbPrograms;
+    }
+
+    private async Task<IReadOnlyList<string>?> GetDbFieldsAsync()
+    {
+        if (_dbFields is not null) return _dbFields;
+        try
+        {
+            _dbFields = await Source().GetTraceFieldNamesAsync();
+            var text = ExtraFieldInput.Text;
+            ExtraFieldInput.ItemsSource = _dbFields;
+            ExtraFieldInput.Text = text;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not load trace fields from the database:\n" + ex.Message, "Trace fields", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        return _dbFields;
+    }
+
+    private async void PickRulePrograms_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: SampleRule rule }) return;
+        RulesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        var programs = await GetDbProgramsAsync();
+        if (programs is null) return;
+        var picker = new PickListWindow($"Programs for {rule.Name}",
+            $"Tick the last-op program(s) whose parts count as {rule.Name} daily samples.", programs, rule.Programs) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        rule.Programs = picker.Selected;
+        RulesGrid.Items.Refresh();
+    }
+
+    private async void PickExtraFields_Click(object sender, RoutedEventArgs e)
+    {
+        var fields = await GetDbFieldsAsync();
+        if (fields is null) return;
+        var picker = new PickListWindow("Extra trace fields",
+            "Tick the trace fields to show as extra columns on the Samples tab and in the export.", fields, _extraFields) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        _extraFields.Clear();
+        foreach (var f in picker.Selected) _extraFields.Add(f);
+    }
+
+    private void AddExtraField_Click(object sender, RoutedEventArgs e)
+    {
+        var name = ExtraFieldInput.Text?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        if (!_extraFields.Contains(name, StringComparer.OrdinalIgnoreCase)) _extraFields.Add(name);
+        ExtraFieldInput.Text = "";
+    }
+
+    private void RemoveExtraField_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var f in ExtraFieldList.SelectedItems.Cast<string>().ToList()) _extraFields.Remove(f);
+    }
 
     private void ApplyProgramFilter()
     {
@@ -177,12 +260,12 @@ public partial class SettingsWindow : Window
         var ticked = _programs.Where(p => p.IsSelected).Select(p => p.Name).ToList();
         ProgramsStatus.Text = ticked.Count == 0
             ? "No masterpart program ticked."
-            : $"Masterpart: {string.Join(", ", ticked)}";
+            : $"Masterpart program: {ticked[0]}";
     }
 
     private void AddRule_Click(object sender, RoutedEventArgs e)
     {
-        var rule = new SampleRule { Name = "New", ProgramPattern = "*", RequiredPerDay = 6 };
+        var rule = new SampleRule { Name = "New", RequiredPerDay = 6 };
         _rules.Add(rule);
         RulesGrid.SelectedItem = rule;
         RulesGrid.ScrollIntoView(rule);

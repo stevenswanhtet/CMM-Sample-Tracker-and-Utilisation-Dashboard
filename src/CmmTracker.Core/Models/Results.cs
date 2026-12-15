@@ -25,6 +25,9 @@ public sealed class SampleRow
     public bool Duplicate { get; init; }
     public int PartId { get; init; }
 
+    /// <summary>Values of the extra trace fields, in the same order as <see cref="AnalysisResult.ExtraFields"/>.</summary>
+    public string[] ExtraValues { get; init; } = Array.Empty<string>();
+
     public string ShiftText => NightShift ? "Night" : "Day";
     public string Notes
     {
@@ -139,6 +142,7 @@ public sealed class AnalysisResult
     public IReadOnlyList<ProgramDayCount> ProgramCounts { get; init; } = Array.Empty<ProgramDayCount>();
     public IReadOnlyList<MasterpartDayResult> Masterparts { get; init; } = Array.Empty<MasterpartDayResult>();
     public IReadOnlyList<string> RuleNames { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> ExtraFields { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Programs { get; init; } = Array.Empty<string>();
     public int PartsWithoutProductionDate { get; init; }
 

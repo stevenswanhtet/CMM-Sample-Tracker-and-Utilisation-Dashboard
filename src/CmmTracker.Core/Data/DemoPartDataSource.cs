@@ -5,7 +5,7 @@ namespace CmmTracker.Core.Data;
 /// <summary>
 /// Made-up data that follows the plant's sampling rules, so the app can be tried without the SQL server.
 /// Every day: 6 TMH samples on TMH OP30 (one per OP30 machine) and 6 CLH samples on CLH OP20 (one per OP20 machine),
-/// last-op fixture alternating F1/F2 by day, plus OP10/OP20 runs and a daily masterpart run.
+/// last-op fixture alternating F1/F2 by day, plus OP10/OP20 runs and a daily masterpart run (one masterpart program).
 /// A few days have a missing sample, a mixed fixture or no masterpart so the flags show up.
 /// </summary>
 public sealed class DemoPartDataSource : IPartDataSource
@@ -15,14 +15,13 @@ public sealed class DemoPartDataSource : IPartDataSource
     public const string TmhOp30 = "TMH OP30";
     public const string ClhOp10 = "CLH OP10";
     public const string ClhOp20 = "CLH OP20";
-    public const string Masterpart = "TMH OP30 MASTERPART";
-    public const string ClhMasterpart = "CLH OP20 MASTERPART";
+    public const string Masterpart = "MASTERPART";
 
     public string Description => "Demo data";
 
     public Task<IReadOnlyList<ProgramInfo>> GetProgramsAsync(CancellationToken ct = default)
     {
-        var names = new[] { ClhMasterpart, ClhOp10, ClhOp20, Masterpart, TmhOp10, TmhOp20, TmhOp30 };
+        var names = new[] { ClhOp10, ClhOp20, Masterpart, TmhOp10, TmhOp20, TmhOp30 };
         IReadOnlyList<ProgramInfo> list = names.Select((n, i) => new ProgramInfo(i + 1, n, false)).ToList();
         return Task.FromResult(list);
     }
@@ -51,6 +50,7 @@ public sealed class DemoPartDataSource : IPartDataSource
                 if (mcDate is not null) p.Trace["MC_DATE"] = new TraceValue(mcDate);
                 p.Trace["MACHINE"] = new TraceValue(machine);
                 p.Trace["FIXTURE"] = new TraceValue(fix);
+                p.Trace["OPERATOR"] = new TraceValue(rnd.Next(2) == 0 ? "A. Smith" : "J. Patel");
                 p.Trace["DMC"] = new TraceValue($"{program[..3]}{day:yyMMdd}{rnd.Next(10000, 99999)}");
                 parts.Add(p);
             }
@@ -83,7 +83,6 @@ public sealed class DemoPartDataSource : IPartDataSource
             }
 
             if (rnd.NextDouble() > 0.1) Add(Masterpart, "CMM", "", day.AddHours(6).AddMinutes(rnd.Next(0, 30)), null);
-            if (rnd.NextDouble() > 0.1) Add(ClhMasterpart, "CMM", "", day.AddHours(6).AddMinutes(30 + rnd.Next(0, 30)), null);
         }
         IReadOnlyList<PartRecord> result = parts;
         return Task.FromResult(result);

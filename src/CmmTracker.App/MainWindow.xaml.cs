@@ -30,6 +30,11 @@ public partial class MainWindow : Window
         _timer.Tick += async (_, _) => await RefreshAsync(silent: true);
         ApplyTimer();
         Loaded += async (_, _) => await RefreshAsync();
+        SampleChart.DayClicked += day =>
+        {
+            DaysGrid.SelectedItem = day;
+            DaysGrid.ScrollIntoView(day);
+        };
     }
 
     private static AppSettings LoadSettings()
@@ -133,7 +138,7 @@ public partial class MainWindow : Window
         var masterConfigured = _settings.MasterpartPrograms.Count > 0;
         KpiMaster.Text = masterConfigured ? $"{r.MasterpartDays} / {r.Days.Count}" : "Not set";
         KpiMaster.Foreground = !masterConfigured ? Brushes2.Get("MutedBrush") : r.MasterpartDays == r.Days.Count ? Brushes2.Get("OkBrush") : Brushes2.Get("BadBrush");
-        KpiMasterSub.Text = masterConfigured ? "days with every masterpart run" : "pick the program in Settings";
+        KpiMasterSub.Text = masterConfigured ? "days the masterpart was run" : "pick the program in Settings";
         KpiFixture.Text = r.FixtureMixDays.ToString();
         KpiFixture.Foreground = r.FixtureMixDays == 0 ? Brushes2.Get("OkBrush") : Brushes2.Get("WarnBrush");
         var night = r.Samples.Count(s => s.NightShift);
@@ -142,10 +147,12 @@ public partial class MainWindow : Window
 
         DayStrip.ItemsSource = r.Days.Reverse().ToList();
 
+        SampleChart.SetData(r.Days, r.RuleNames);
         BuildDaysGrid(r);
         DaysGrid.ItemsSource = r.Days;
         if (r.Days.Count > 0) DaysGrid.SelectedIndex = 0; else ShowDay(null);
 
+        BuildSampleExtraColumns(r);
         SampleRuleFilter.SelectionChanged -= SampleFilter_Changed;
         SampleRuleFilter.ItemsSource = new[] { "All" }.Concat(r.RuleNames).ToList();
         SampleRuleFilter.SelectedIndex = 0;
@@ -156,8 +163,23 @@ public partial class MainWindow : Window
 
         MasterGrid.ItemsSource = r.Masterparts;
         MasterHelp.Text = masterConfigured
-            ? $"Masterpart programs: {string.Join(", ", _settings.MasterpartPrograms)}. Change them in Settings › Masterpart."
-            : "No masterpart program picked yet. Open Settings › Masterpart, load the program list and tick the masterpart program(s).";
+            ? $"Masterpart program: {string.Join(", ", _settings.MasterpartPrograms)}. Change it in Settings › Masterpart."
+            : "No masterpart program picked yet. Open Settings › Masterpart, load the program list and tick the masterpart program.";
+    }
+
+    private readonly List<DataGridColumn> _extraSampleColumns = new();
+
+    private void BuildSampleExtraColumns(AnalysisResult r)
+    {
+        foreach (var c in _extraSampleColumns) SamplesGrid.Columns.Remove(c);
+        _extraSampleColumns.Clear();
+        var notesIndex = SamplesGrid.Columns.Count - 1; // keep Notes last
+        for (var i = 0; i < r.ExtraFields.Count; i++)
+        {
+            var col = new DataGridTextColumn { Header = r.ExtraFields[i], Binding = new Binding($"ExtraValues[{i}]") };
+            SamplesGrid.Columns.Insert(notesIndex + i, col);
+            _extraSampleColumns.Add(col);
+        }
     }
 
     private void BuildDaysGrid(AnalysisResult r)
