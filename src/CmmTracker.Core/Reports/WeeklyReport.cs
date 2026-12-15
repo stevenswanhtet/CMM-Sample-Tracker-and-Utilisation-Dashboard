@@ -20,7 +20,7 @@ public sealed record ReportCell(CellMark Mark, string Text = "");
 /// <summary>One machine + fixture row, e.g. "30.1 F1", with a cell per day.</summary>
 public sealed record ReportRow(string Label, IReadOnlyList<ReportCell> Cells);
 
-/// <summary>A table in the weekly report: one per daily-sample rule (Transmission, Clutch, Clutch short program).</summary>
+/// <summary>A table in the weekly report: one per daily-sample rule (Transmission SC, Clutch SC, Metz Short).</summary>
 public sealed record ReportSection(string Title, IReadOnlyList<ReportRow> Rows, int Measured, int Due);
 
 public sealed record ReportCountRow(string Label, IReadOnlyList<int> Counts)

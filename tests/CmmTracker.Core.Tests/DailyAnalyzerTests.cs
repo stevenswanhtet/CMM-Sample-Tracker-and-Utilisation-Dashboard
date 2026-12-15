@@ -121,7 +121,7 @@ public class DailyAnalyzerTests
     public void MasterpartProgram_IsNotCountedAsSample()
     {
         var parts = FullDay(Day1, "F1");
-        parts.Add(Part("TMH OP30 MASTER", "OP30-1", "F1", Day1.ToDateTime(new TimeOnly(6, 0)), null));
+        parts.Add(Part("TMH OP30 MASTER", "OP30-1", "F1", Day1.ToDateTime(new TimeOnly(7, 30)), null));
         var r = DailyAnalyzer.Analyze(parts, Settings("TMH OP30 MASTER"), Day1, Day1, Day1.AddDays(5));
         Assert.DoesNotContain(r.Samples, s => s.Program == "TMH OP30 MASTER");
         Assert.Equal(1, r.Days.Single().MasterpartRuns);
@@ -339,6 +339,44 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void Masterpart_RunJustBeforeDayStart_CountsAsMorning()
+    {
+        // Day starts 07:00; a 06:40 morning run and a 20:00 night run.
+        var parts = FullDay(Day1, "F1").Where(p => p.Program != "TMH MASTER").ToList();
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(6, 40)), null));
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(20, 0)), null));
+        var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
+        Assert.True(day.MasterpartRan, day.MasterpartText);
+        Assert.Equal(new TimeOnly(6, 40), TimeOnly.FromDateTime(day.Masterparts[0].Slots.First(s => s.Name == "Morning").RunAt!.Value));
+    }
+
+    [Fact]
+    public void OldSettings_MoveToSevenOClockShifts()
+    {
+        var json = "{ \"DayShiftStartHour\": 6, \"NightShiftStartHour\": 18, \"MasterpartSlots\": [ { \"Name\": \"Morning\", \"FromHour\": 6, \"ToHour\": 9 }, { \"Name\": \"Night\", \"FromHour\": 18, \"ToHour\": 6 } ] }";
+        var path = Path.Combine(Path.GetTempPath(), $"cmm-old-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, json);
+        var s = AppSettings.Load(path);
+        Assert.Equal(7, s.DayShiftStartHour);
+        Assert.Equal(19, s.NightShiftStartHour);
+        Assert.Equal((19, 7), (s.MasterpartSlots[1].FromHour, s.MasterpartSlots[1].ToHour));
+        Assert.Equal((6, 9), (s.MasterpartSlots[0].FromHour, s.MasterpartSlots[0].ToHour));
+        s.DayShiftStartHour = 6; // a later choice by the user is kept
+        s.Save(path);
+        Assert.Equal(6, AppSettings.Load(path).DayShiftStartHour);
+    }
+
+    [Fact]
+    public void OldSettings_GetNewReportTitles_ButKeepCustomOnes()
+    {
+        var json = "{ \"SettingsVersion\": 2, \"SampleRules\": [ { \"Name\": \"TMH\", \"Title\": \"Transmission\" }, { \"Name\": \"CLH\" }, { \"Name\": \"CLH short\", \"Title\": \"Clutch short program\" }, { \"Name\": \"X\", \"Title\": \"My table\" } ] }";
+        var path = Path.Combine(Path.GetTempPath(), $"cmm-old-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, json);
+        var s = AppSettings.Load(path);
+        Assert.Equal(new[] { "Transmission SC", "Clutch SC", "Metz Short", "My table" }, s.SampleRules.Select(r => r.DisplayTitle));
+    }
+
+    [Fact]
     public void Settings_RoundTripJson()
     {
         var s = Settings("A", "B");
@@ -399,7 +437,7 @@ public class UtilisationTests
     [Fact]
     public void Today_OnlyCountsElapsedTime()
     {
-        var s = new AppSettings { DefaultCycleMinutes = 55, LoadUnloadMinutes = 5, ShownProgramPattern = "" };
+        var s = new AppSettings { DefaultCycleMinutes = 55, LoadUnloadMinutes = 5, ShownProgramPattern = "", DayShiftStartHour = 6 };
         var d = new DateTime(2026, 12, 1);
         var r = UtilisationAnalyzer.Analyze(new[] { P("A", d.AddHours(9)) }, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddHours(10));
         Assert.Equal(4, r.Days[0].AvailableHours, 3);

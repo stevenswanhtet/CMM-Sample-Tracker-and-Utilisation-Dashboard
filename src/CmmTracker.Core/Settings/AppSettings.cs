@@ -44,11 +44,11 @@ public sealed class AppSettings
     public FixtureSchedule FixtureSchedule { get; set; } = new();
 
     /// <summary>Day shift starts at this hour; the whole day runs from here to the same time next day.</summary>
-    public int DayShiftStartHour { get; set; } = 6;
+    public int DayShiftStartHour { get; set; } = 7;
 
     /// <summary>Night shift starts at this hour and runs past midnight to the day shift start. A sample measured
     /// in this window, or after midnight of its production date, counts as night shift.</summary>
-    public int NightShiftStartHour { get; set; } = 18;
+    public int NightShiftStartHour { get; set; } = 19;
 
     /// <summary>Estimated CMM minutes per part, used for utilisation when a program has no time of its own.</summary>
     public double DefaultCycleMinutes { get; set; } = 15;
@@ -123,14 +123,53 @@ public sealed class AppSettings
         return Path.Combine(dir, "settings.json");
     }
 
+    /// <summary>Bumped when defaults change in a way saved settings should pick up.</summary>
+    public int SettingsVersion { get; set; } = CurrentVersion;
+
+    public const int CurrentVersion = 3;
+
     public static AppSettings Load(string? path = null)
     {
         path ??= ResolvePath();
         if (!File.Exists(path)) return CreateFirstRun();
-        var settings = FromJson(File.ReadAllText(path));
+        var json = File.ReadAllText(path);
+        var settings = FromJson(json);
+        if (!json.Contains("\"SettingsVersion\"", StringComparison.OrdinalIgnoreCase)) settings.SettingsVersion = 1;
+        settings.Upgrade();
         // There is one masterpart program; older settings files could hold more.
         if (settings.MasterpartPrograms.Count > 1) settings.MasterpartPrograms = settings.MasterpartPrograms.Take(1).ToList();
         return settings;
+    }
+
+    /// <summary>Moves settings saved by older versions onto newer defaults (07:00 / 19:00 shifts, report table titles).</summary>
+    public void Upgrade()
+    {
+        if (SettingsVersion < 2)
+        {
+            if (DayShiftStartHour == 6 && NightShiftStartHour is 18 or 22)
+            {
+                DayShiftStartHour = 7;
+                NightShiftStartHour = 19;
+            }
+            foreach (var slot in MasterpartSlots.Where(s => s.FromHour == 18 && s.ToHour == 6))
+            {
+                slot.FromHour = 19;
+                slot.ToHour = 7;
+            }
+        }
+        if (SettingsVersion < 3)
+        {
+            // Weekly report table titles: Transmission SC, Clutch SC, Metz Short.
+            foreach (var rule in SampleRules)
+            {
+                var title = rule.Title.Trim();
+                var key = rule.Name.Trim().ToUpperInvariant();
+                if (key == "TMH" && title is "" or "Transmission") rule.Title = "Transmission SC";
+                else if (key == "CLH" && title is "" or "Clutch") rule.Title = "Clutch SC";
+                else if (key == "CLH SHORT" && title is "" or "Clutch short program") rule.Title = "Metz Short";
+            }
+        }
+        SettingsVersion = CurrentVersion;
     }
 
     public void Save(string? path = null)
@@ -232,7 +271,7 @@ public sealed class SampleRule
 {
     public string Name { get; set; } = "";
 
-    /// <summary>Heading used for this rule in the weekly report, e.g. "Transmission". Blank uses the name.</summary>
+    /// <summary>Heading used for this rule in the weekly report, e.g. "Transmission SC". Blank uses the name.</summary>
     public string Title { get; set; } = "";
 
     [JsonIgnore]
@@ -269,9 +308,9 @@ public sealed class SampleRule
 
     public static List<SampleRule> Defaults() => new()
     {
-        new SampleRule { Name = "TMH", Title = "Transmission", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6", RequiredPerDay = 6 },
-        new SampleRule { Name = "CLH", Title = "Clutch", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
-        new SampleRule { Name = "CLH short", Title = "Clutch short program", Programs = new() { Data.DemoPartDataSource.ClhShort }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "TMH", Title = "Transmission SC", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH", Title = "Clutch SC", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH short", Title = "Metz Short", Programs = new() { Data.DemoPartDataSource.ClhShort }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
     };
 }
 
@@ -342,14 +381,16 @@ public sealed class MasterpartSlot
     public static List<MasterpartSlot> Defaults() => new()
     {
         new MasterpartSlot { Name = "Morning", FromHour = 6, ToHour = 9 },
-        new MasterpartSlot { Name = "Night", FromHour = 18, ToHour = 6 },
+        new MasterpartSlot { Name = "Night", FromHour = 19, ToHour = 7 },
     };
 
     /// <summary>The window on a given day. Hours before the day shift start belong to the next calendar morning.</summary>
     public (DateTime Start, DateTime End) WindowFor(DateOnly day, int dayShiftStartHour)
     {
         var start = day.ToDateTime(new TimeOnly(Math.Clamp(FromHour, 0, 23), 0));
-        if (FromHour < dayShiftStartHour) start = start.AddDays(1);
+        // A window wholly after midnight and before the day starts (e.g. 01:00-05:00) belongs to the night that began the evening before.
+        var to = ToHour % 24;
+        if (FromHour < dayShiftStartHour && to <= dayShiftStartHour && to > FromHour) start = start.AddDays(1);
         var hours = ((ToHour - FromHour) % 24 + 24) % 24;
         if (hours == 0) hours = 24;
         return (start, start.AddHours(hours));

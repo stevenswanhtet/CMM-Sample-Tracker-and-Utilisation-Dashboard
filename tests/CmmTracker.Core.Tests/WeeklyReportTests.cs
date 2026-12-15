@@ -28,7 +28,7 @@ public class WeeklyReportTests
         var report = await DemoWeek(new DateOnly(2026, 12, 9), new DateTime(2026, 12, 15, 12, 0, 0));
         Assert.Equal(new DateOnly(2026, 12, 7), report.WeekStart);
         Assert.Equal(50, report.WeekNumber);
-        Assert.Equal(new[] { "Transmission", "Clutch", "Clutch short program" }, report.Sections.Select(s => s.Title));
+        Assert.Equal(new[] { "Transmission SC", "Clutch SC", "Metz Short" }, report.Sections.Select(s => s.Title));
         var trans = report.Sections[0];
         Assert.Equal(12, trans.Rows.Count);
         Assert.Equal("30.1 F1", trans.Rows[0].Label);
