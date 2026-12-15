@@ -14,6 +14,8 @@ public partial class SettingsWindow : Window
     private readonly ObservableCollection<SampleRule> _rules;
     private List<ProgramChoice> _programs = new();
     private readonly ObservableCollection<string> _extraFields;
+    private readonly ObservableCollection<string> _shownPrograms;
+    private readonly ObservableCollection<ProgramCycleTime> _cycleTimes;
     private IReadOnlyList<string>? _dbPrograms;
     private IReadOnlyList<string>? _dbFields;
 
@@ -49,6 +51,12 @@ public partial class SettingsWindow : Window
         DefaultDays.Text = settings.DefaultDays.ToString();
         AutoRefresh.Text = settings.AutoRefreshMinutes.ToString();
         NightHour.Text = settings.NightShiftStartHour.ToString();
+        DayHour.Text = settings.DayShiftStartHour.ToString();
+        DefaultCycle.Text = settings.DefaultCycleMinutes.ToString("0.##");
+        _shownPrograms = new ObservableCollection<string>(settings.ShownPrograms);
+        ShownProgramList.ItemsSource = _shownPrograms;
+        _cycleTimes = new ObservableCollection<ProgramCycleTime>(settings.CycleTimes);
+        CycleGrid.ItemsSource = _cycleTimes;
         PaddingDays.Text = settings.FetchPaddingDays.ToString();
         FallBack.IsChecked = settings.FallBackToMeasureDate;
         SettingsPath.Text = "Settings file: " + AppSettings.ResolvePath();
@@ -79,6 +87,11 @@ public partial class SettingsWindow : Window
         _settings.DefaultDays = ParseInt(DefaultDays.Text, _settings.DefaultDays, 1, 366);
         _settings.AutoRefreshMinutes = ParseInt(AutoRefresh.Text, _settings.AutoRefreshMinutes, 0, 1440);
         _settings.NightShiftStartHour = ParseInt(NightHour.Text, _settings.NightShiftStartHour, 0, 23);
+        _settings.DayShiftStartHour = ParseInt(DayHour.Text, _settings.DayShiftStartHour, 0, 23);
+        if (double.TryParse(DefaultCycle.Text.Trim(), out var cycle) && cycle > 0) _settings.DefaultCycleMinutes = Math.Min(cycle, 1440);
+        CycleGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        _settings.ShownPrograms = _shownPrograms.ToList();
+        _settings.CycleTimes = _cycleTimes.Where(c => !string.IsNullOrWhiteSpace(c.Program) && c.Minutes > 0).ToList();
         _settings.FetchPaddingDays = ParseInt(PaddingDays.Text, _settings.FetchPaddingDays, 0, 60);
         _settings.FallBackToMeasureDate = FallBack.IsChecked == true;
     }
@@ -228,6 +241,41 @@ public partial class SettingsWindow : Window
         if (picker.ShowDialog() != true) return;
         _extraFields.Clear();
         foreach (var f in picker.Selected) _extraFields.Add(f);
+    }
+
+    private async void PickShownPrograms_Click(object sender, RoutedEventArgs e)
+    {
+        var programs = await GetDbProgramsAsync();
+        if (programs is null) return;
+        var picker = new PickListWindow("Programs to show",
+            "Tick the programs your department uses. Only these show on Programs run and count for CMM utilisation.", programs, _shownPrograms) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        _shownPrograms.Clear();
+        foreach (var p in picker.Selected) _shownPrograms.Add(p);
+    }
+
+    private void ClearShownPrograms_Click(object sender, RoutedEventArgs e) => _shownPrograms.Clear();
+
+    private async void AddCyclePrograms_Click(object sender, RoutedEventArgs e)
+    {
+        CycleGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        IReadOnlyList<string>? programs = _shownPrograms.Count > 0 ? _shownPrograms.ToList() : await GetDbProgramsAsync();
+        if (programs is null) return;
+        var picker = new PickListWindow("Programs with their own cycle time",
+            "Tick the programs to set a cycle time for. Then type the minutes per part in the table.", programs,
+            _cycleTimes.Select(c => c.Program)) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        var keep = _cycleTimes.Where(c => picker.Selected.Contains(c.Program, StringComparer.OrdinalIgnoreCase)).ToList();
+        _cycleTimes.Clear();
+        foreach (var c in keep) _cycleTimes.Add(c);
+        double.TryParse(DefaultCycle.Text.Trim(), out var def);
+        foreach (var p in picker.Selected.Where(p => !keep.Any(k => string.Equals(k.Program, p, StringComparison.OrdinalIgnoreCase))))
+            _cycleTimes.Add(new ProgramCycleTime { Program = p, Minutes = def > 0 ? def : 15 });
+    }
+
+    private void RemoveCycle_Click(object sender, RoutedEventArgs e)
+    {
+        if (CycleGrid.SelectedItem is ProgramCycleTime c) _cycleTimes.Remove(c);
     }
 
     private void AddExtraField_Click(object sender, RoutedEventArgs e)

@@ -12,8 +12,39 @@ public sealed class AppSettings
     /// <summary>The masterpart program (qcc_file_desc), picked by the user in Settings. The UI allows one.</summary>
     public List<string> MasterpartPrograms { get; set; } = new();
 
-    /// <summary>A measurement at or after this hour (or after midnight of the production date) counts as night shift. Set to 24 to only use the after-midnight rule.</summary>
-    public int NightShiftStartHour { get; set; } = 22;
+    /// <summary>
+    /// Programs used by the department. Only these (plus the daily-sample and masterpart programs) are shown and
+    /// counted for CMM utilisation. Empty means every program in the database.
+    /// </summary>
+    public List<string> ShownPrograms { get; set; } = new();
+
+    /// <summary>Day shift starts at this hour; the whole day runs from here to the same time next day.</summary>
+    public int DayShiftStartHour { get; set; } = 6;
+
+    /// <summary>Night shift starts at this hour and runs past midnight to the day shift start. A sample measured
+    /// in this window, or after midnight of its production date, counts as night shift.</summary>
+    public int NightShiftStartHour { get; set; } = 18;
+
+    /// <summary>Estimated CMM minutes per part, used for utilisation when a program has no time of its own.</summary>
+    public double DefaultCycleMinutes { get; set; } = 15;
+
+    /// <summary>CMM minutes per part for particular programs.</summary>
+    public List<ProgramCycleTime> CycleTimes { get; set; } = new();
+
+    public double CycleMinutesFor(string program)
+    {
+        var match = CycleTimes.FirstOrDefault(c => string.Equals(c.Program?.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase));
+        return match is { Minutes: > 0 } ? match.Minutes : Math.Max(0.5, DefaultCycleMinutes);
+    }
+
+    /// <summary>True when the program should be shown: in the picked list (or the list is empty), a sample program or the masterpart.</summary>
+    public bool IsShownProgram(string program)
+    {
+        if (ShownPrograms.Count == 0) return true;
+        if (ShownPrograms.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase))) return true;
+        if (MasterpartPrograms.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase))) return true;
+        return SampleRules.Any(r => r.Enabled && r.MatchesProgram(program));
+    }
 
     /// <summary>Optional exact format for MC_DATE text values, e.g. dd/MM/yyyy. Blank means try common formats.</summary>
     public string ProductionDateFormat { get; set; } = "";
@@ -170,4 +201,10 @@ public sealed class SampleRule
         new SampleRule { Name = "TMH", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, RequiredPerDay = 6 },
         new SampleRule { Name = "CLH", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, RequiredPerDay = 6 },
     };
+}
+
+public sealed class ProgramCycleTime
+{
+    public string Program { get; set; } = "";
+    public double Minutes { get; set; }
 }

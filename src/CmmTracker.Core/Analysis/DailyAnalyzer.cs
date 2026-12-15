@@ -24,6 +24,7 @@ public static class DailyAnalyzer
         var noDate = 0;
         foreach (var part in parts)
         {
+            if (!settings.IsShownProgram(part.Program)) continue;
             var day = ProductionDateParser.Parse(part.GetTrace(fields.ProductionDate), settings.ProductionDateFormat);
             if (day is null && settings.FallBackToMeasureDate && part.MeasureDate is { } md)
                 day = DateOnly.FromDateTime(md);
@@ -66,7 +67,7 @@ public static class DailyAnalyzer
                     Serial = c.Part.GetTraceText(fields.Serial) ?? "",
                     MeasureDate = c.Part.MeasureDate,
                     ProductionDateRaw = c.Part.GetTraceText(fields.ProductionDate) ?? "",
-                    NightShift = IsNightShift(c.Part.MeasureDate, c.Day, settings.NightShiftStartHour),
+                    NightShift = IsNightShift(c.Part.MeasureDate, c.Day, settings.DayShiftStartHour, settings.NightShiftStartHour),
                     ExpectedMachine = expected.Count == 0 || expected.Contains(machine, StringComparer.OrdinalIgnoreCase),
                     Duplicate = dup,
                     PartId = c.Part.PartId,
@@ -129,11 +130,23 @@ public static class DailyAnalyzer
         };
     }
 
-    public static bool IsNightShift(DateTime? measured, DateOnly productionDay, int nightShiftStartHour)
+    public static bool IsNightShift(DateTime? measured, DateOnly productionDay, int dayShiftStartHour, int nightShiftStartHour)
     {
         if (measured is not { } m) return false;
         if (DateOnly.FromDateTime(m) > productionDay) return true; // ran past midnight
-        return nightShiftStartHour is > 0 and < 24 && m.Hour >= nightShiftStartHour;
+        return ShiftOf(m, dayShiftStartHour, nightShiftStartHour) == Shift.Night;
+    }
+
+    public enum Shift { Day, Night }
+
+    /// <summary>Which shift a clock time falls in, given the hours the day and night shifts start.</summary>
+    public static Shift ShiftOf(DateTime t, int dayStartHour, int nightStartHour)
+    {
+        var h = t.TimeOfDay.TotalHours;
+        bool inDay = dayStartHour <= nightStartHour
+            ? h >= dayStartHour && h < nightStartHour
+            : h >= dayStartHour || h < nightStartHour;
+        return inDay ? Shift.Day : Shift.Night;
     }
 
     private static RuleDayResult EvaluateRule(SampleRule rule, List<SampleRow> samples)

@@ -18,6 +18,7 @@ public partial class MainWindow : Window
 {
     private AppSettings _settings;
     private AnalysisResult? _result;
+    private UtilisationResult? _util;
     private readonly DispatcherTimer _timer = new();
     private bool _loading;
     private DateTime? _lastRefresh;
@@ -30,10 +31,10 @@ public partial class MainWindow : Window
         _timer.Tick += async (_, _) => await RefreshAsync(silent: true);
         ApplyTimer();
         Loaded += async (_, _) => await RefreshAsync();
-        SampleChart.DayClicked += day =>
+        SampleChart.CategoryClicked += tag => SelectDay(tag as DaySummary);
+        MasterChart.CategoryClicked += tag =>
         {
-            DaysGrid.SelectedItem = day;
-            DaysGrid.ScrollIntoView(day);
+            if (_result?.Days.FirstOrDefault(d => Equals(d.Day, tag)) is { } day) SelectDay(day);
         };
     }
 
@@ -105,10 +106,14 @@ public partial class MainWindow : Window
             var fetchTo = to.AddDays(pad + 1).ToDateTime(TimeOnly.MinValue);
             var parts = await source.GetPartsAsync(fetchFrom, fetchTo, settings.TraceFields.All());
             var today = DateOnly.FromDateTime(DateTime.Today);
+            var now = DateTime.Now;
             var result = await Task.Run(() => DailyAnalyzer.Analyze(parts, settings, from, to, today));
+            var util = await Task.Run(() => UtilisationAnalyzer.Analyze(parts, settings, from, to, now));
             _result = result;
+            _util = util;
             _lastRefresh = DateTime.Now;
             Render(result);
+            RenderUtilisation(util);
             var noDate = result.PartsWithoutProductionDate > 0 ? $"  ·  {result.PartsWithoutProductionDate} parts had no readable {settings.TraceFields.ProductionDate} and were skipped" : "";
             StatusText.Text = $"{parts.Count:N0} parts read, {result.Samples.Count:N0} daily samples, {result.Programs.Count} programs{noDate}";
         }
@@ -147,7 +152,9 @@ public partial class MainWindow : Window
 
         DayStrip.ItemsSource = r.Days.Reverse().ToList();
 
-        SampleChart.SetData(r.Days, r.RuleNames);
+        RenderSampleChart(r);
+        RenderProgramsChart(r);
+        RenderMasterChart(r);
         BuildDaysGrid(r);
         DaysGrid.ItemsSource = r.Days;
         if (r.Days.Count > 0) DaysGrid.SelectedIndex = 0; else ShowDay(null);
@@ -165,6 +172,126 @@ public partial class MainWindow : Window
         MasterHelp.Text = masterConfigured
             ? $"Masterpart program: {string.Join(", ", _settings.MasterpartPrograms)}. Change it in Settings › Masterpart."
             : "No masterpart program picked yet. Open Settings › Masterpart, load the program list and tick the masterpart program.";
+    }
+
+    private void SelectDay(DaySummary? day)
+    {
+        if (day is null) return;
+        Tabs.SelectedIndex = 0;
+        DaysGrid.SelectedItem = day;
+        DaysGrid.ScrollIntoView(day);
+    }
+
+    private static string DayTooltip(DaySummary day)
+    {
+        var lines = new List<string> { $"{day.Day:ddd dd/MM/yyyy}  ·  {day.StatusText}" };
+        foreach (var r in day.Rules)
+        {
+            var missing = r.MissingMachines.Count > 0 ? $"  (missing {string.Join(", ", r.MissingMachines)})" : "";
+            lines.Add($"{r.Rule}: {r.Measured} of {r.Required}{missing}  ·  fixture {r.FixtureText}");
+        }
+        if (day.MasterpartConfigured) lines.Add($"Masterpart: {day.MasterpartText}");
+        lines.Add("Click to see the day");
+        return string.Join("\n", lines);
+    }
+
+    private void RenderSampleChart(AnalysisResult r)
+    {
+        var days = r.Days.Reverse().ToList();
+        var required = days.SelectMany(d => d.Rules).Select(x => x.Required).DefaultIfEmpty(0).Max();
+        var cats = days.Select(d => new BarCategory
+        {
+            Label = d.Day.ToString("dd/MM"),
+            Values = d.Rules.Select(x => (double)x.Measured).ToArray(),
+            // Label only the shortfalls on finished days, so gaps stand out.
+            ShowLabel = d.Rules.Select(x => !x.Met && d.Status != DayStatus.InProgress).ToArray(),
+            Tooltip = DayTooltip(d),
+            Tag = d,
+            Marker = Brushes2.ForStatus(d.Status, false),
+        }).ToList();
+        SampleChart.SetData("Daily samples measured", "One sample per machine counts. Numbers mark days short of the requirement; the dot under each day is its status.",
+            r.RuleNames, cats, v => v.ToString("0"), reference: required > 0 ? ("Required", required) : null, emptyText: "No daily sample rules set up.");
+    }
+
+    private void RenderProgramsChart(AnalysisResult r)
+    {
+        var cats = r.Programs
+            .Select(p => (Program: p, Parts: r.ProgramCounts.Where(c => c.Program == p).Sum(c => c.Parts), Days: r.ProgramCounts.Count(c => c.Program == p && c.Parts > 0),
+                First: r.ProgramCounts.First(c => c.Program == p)))
+            .OrderByDescending(x => x.Parts)
+            .Select(x => new BarCategory
+            {
+                Label = x.Program,
+                Values = new[] { (double)x.Parts },
+                Tooltip = $"{x.Program}\n{x.Parts} parts on {x.Days} day(s)" + (x.First.IsMasterpart ? "\nMasterpart program" : x.First.SampleRule is { } rule ? $"\n{rule} daily-sample program" : ""),
+            }).ToList();
+        ProgramsChart.SetData("Parts measured per program", $"{r.From:dd/MM} to {r.To:dd/MM}, most used first.", new[] { "Parts" }, cats, v => v.ToString("0"));
+    }
+
+    private void RenderMasterChart(AnalysisResult r)
+    {
+        if (_settings.MasterpartPrograms.Count == 0)
+        {
+            MasterChart.SetData("Masterpart runs per day", null, Array.Empty<string>(), Array.Empty<BarCategory>(), emptyText: "Pick the masterpart program in Settings › Masterpart.");
+            return;
+        }
+        var cats = r.Days.Reverse().Select(d => new BarCategory
+        {
+            Label = d.Day.ToString("dd/MM"),
+            Values = new[] { (double)d.MasterpartRuns },
+            ShowLabel = new[] { d.MasterpartRuns == 0 && d.Status != DayStatus.InProgress },
+            Marker = d.MasterpartRan ? Brushes2.Get("OkBrush") : d.Status == DayStatus.InProgress ? Brushes2.Get("InfoBrush") : Brushes2.Get("BadBrush"),
+            Tooltip = $"{d.Day:ddd dd/MM/yyyy}\nMasterpart: {d.MasterpartText}" + (d.Masterparts.FirstOrDefault()?.FirstRun is { } t ? $"\nFirst run {t:HH:mm}" : ""),
+            Tag = d.Day,
+        }).ToList();
+        MasterChart.SetData($"Masterpart runs per day: {_settings.MasterpartPrograms[0]}", "A 0 marks a finished day with no masterpart run; the dot under each day is green when it ran.",
+            new[] { "Runs" }, cats, v => v.ToString("0"), max: 1);
+    }
+
+    private void RenderUtilisation(UtilisationResult u)
+    {
+        string Pct(double v) => v.ToString("0%");
+        var dayH = _settings.DayShiftStartHour;
+        var nightH = _settings.NightShiftStartHour;
+        UtilDayLabel.Text = $"Day shift ({dayH:00}:00 to {nightH:00}:00)";
+        UtilNightLabel.Text = $"Night shift ({nightH:00}:00 to {dayH:00}:00)";
+        UtilAll.Text = Pct(u.Utilisation);
+        UtilAllSub.Text = $"{u.BusyHours:0.0} h busy of {u.AvailableHours:0} h";
+        UtilDay.Text = Pct(u.DayUtilisation);
+        UtilDaySub.Text = $"{u.Days.Sum(d => d.DayBusyHours):0.0} h busy, {u.Days.Sum(d => d.DayParts)} parts";
+        UtilNight.Text = Pct(u.NightUtilisation);
+        UtilNightSub.Text = $"{u.Days.Sum(d => d.NightBusyHours):0.0} h busy, {u.Days.Sum(d => d.NightParts)} parts";
+        var idle = u.Days.Sum(d => d.IdleHours);
+        UtilIdle.Text = $"{idle:0} h";
+        UtilIdleSub.Text = u.Days.Count == 0 ? "" : $"{idle / u.Days.Count:0.0} h a day on average";
+
+        var days = u.Days.Reverse().ToList();
+        var cats = days.Select(d => new BarCategory
+        {
+            Label = d.Day.ToString("dd/MM"),
+            Values = new[] { d.DayUtilisation, d.NightUtilisation },
+            ShowLabel = new[] { false, false },
+            Tooltip = $"{d.Day:ddd dd/MM/yyyy}{(d.InProgress ? " (so far)" : "")}\nWhole day {Pct(d.Utilisation)}  ·  {d.BusyHours:0.0} h busy, {d.Parts} parts\nDay shift {Pct(d.DayUtilisation)}  ·  {d.DayParts} parts\nNight shift {Pct(d.NightUtilisation)}  ·  {d.NightParts} parts",
+        }).ToList();
+        UtilDayChart.SetData("CMM utilisation per day by shift", $"Each day runs {dayH:00}:00 to {dayH:00}:00 the next morning; night shift belongs to the day it started.",
+            new[] { "Day shift", "Night shift" }, cats, Pct, max: 1, reference: u.Days.Count > 0 ? ("Whole-day average", u.Utilisation) : null);
+
+        var hourCats = u.Hours
+            .OrderBy(h => (h.Hour - dayH + 24) % 24)
+            .Select(h => new BarCategory
+            {
+                Label = $"{h.Hour:00}",
+                Values = new[] { h.Utilisation },
+                Tooltip = $"{h.Hour:00}:00 to {(h.Hour + 1) % 24:00}:00\nBusy {Pct(h.Utilisation)} of the time\n{h.PartsPerDay:0.0} parts a day on average\n{(DailyAnalyzer.ShiftOf(new DateTime(2000, 1, 1, h.Hour, 0, 0), dayH, nightH) == DailyAnalyzer.Shift.Day ? "Day shift" : "Night shift")}",
+            }).ToList();
+        UtilHourChart.SetData("Busy time by hour of day", "Average over the selected days, starting at the day shift. Shows when the CMM sits idle.",
+            new[] { "Busy" }, hourCats, Pct, max: 1);
+
+        UtilGrid.ItemsSource = u.Days;
+        var custom = _settings.CycleTimes.Count(c => c.Minutes > 0);
+        UtilNote.Text = $"Estimated: QC-Calc records when each part's results were saved, so each part is counted as {_settings.DefaultCycleMinutes:0.#} min on the CMM before that time"
+            + (custom > 0 ? $" ({custom} program(s) have their own time)" : "")
+            + ", never overlapping the part before. Set cycle times in Settings › Programs & CMM. Only the programs shown (Settings › Programs & CMM) are counted.";
     }
 
     private readonly List<DataGridColumn> _extraSampleColumns = new();
@@ -372,8 +499,10 @@ public partial class MainWindow : Window
         File.WriteAllText(dialog.FileName, CsvExporter.DailySummary(_result), utf8Bom);
         File.WriteAllText(samplesPath, CsvExporter.Samples(_result), utf8Bom);
         File.WriteAllText(programsPath, CsvExporter.ProgramsRun(_result), utf8Bom);
-        StatusText.Text = $"Exported 3 files to {dir}";
-        MessageBox.Show(this, $"Saved:\n{Path.GetFileName(dialog.FileName)}\n{Path.GetFileName(samplesPath)}\n{Path.GetFileName(programsPath)}",
+        var utilPath = Path.Combine(dir, stem + " - CMM utilisation.csv");
+        if (_util is not null) File.WriteAllText(utilPath, CsvExporter.Utilisation(_util), utf8Bom);
+        StatusText.Text = $"Exported 4 files to {dir}";
+        MessageBox.Show(this, $"Saved:\n{Path.GetFileName(dialog.FileName)}\n{Path.GetFileName(samplesPath)}\n{Path.GetFileName(programsPath)}\n{Path.GetFileName(utilPath)}",
             "Export", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 

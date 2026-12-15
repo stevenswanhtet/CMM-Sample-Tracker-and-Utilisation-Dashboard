@@ -194,6 +194,65 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- Programs shown, shifts and CMM cycle times -->
+            <TabItem Header="  Programs &amp; CMM  ">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Programs to show" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
+                                   Text="Only these programs appear on Programs run and count towards CMM utilisation. The daily-sample and masterpart programs always show. Leave the list empty to show every program."/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="Pick from database…" Click="PickShownPrograms_Click" Margin="0,0,6,0"/>
+                            <Button Content="Clear (show all)" Click="ClearShownPrograms_Click"/>
+                        </StackPanel>
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
+                            <ListBox x:Name="ShownProgramList" BorderThickness="0"/>
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Shifts" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="190"/>
+                                <ColumnDefinition Width="70"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Day shift starts (hour, 0-23)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="DayHour" Grid.Column="1"/>
+                            <TextBlock Grid.Row="1" Text="Night shift starts (hour, 0-23)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="NightHour" Grid.Row="1" Grid.Column="1"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Help}"
+                                   Text="A day runs from the day shift start to the same time next morning. A sample is night shift when measured in the night shift or after midnight of its MC_DATE."/>
+                        <TextBlock Text="CMM cycle time" FontWeight="SemiBold" Margin="0,6,0,4"/>
+                        <TextBlock Style="{StaticResource Help}"
+                                   Text="Utilisation is estimated: QC-Calc saves when each part finished, so each part counts as this many minutes on the CMM. Set a time for programs that take longer or shorter."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Default minutes per part" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="DefaultCycle" Width="70" Margin="0"/>
+                        </StackPanel>
+                        <DataGrid x:Name="CycleGrid" IsReadOnly="False" CanUserAddRows="False" Height="190">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Program" Binding="{Binding Program}" Width="*"/>
+                                <DataGridTextColumn Header="Minutes per part" Binding="{Binding Minutes}" Width="110"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Content="Add programs…" Click="AddCyclePrograms_Click" Margin="0,0,6,0"/>
+                            <Button Content="Remove selected" Click="RemoveCycle_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
             <!-- General -->
             <TabItem Header="  General  ">
                 <Grid Margin="16">
@@ -214,10 +273,6 @@
                     <TextBox x:Name="DefaultDays" Grid.Column="1"/>
                     <TextBlock Grid.Row="1" Text="Auto refresh (minutes, 0 = off)" Style="{StaticResource FieldLabel}"/>
                     <TextBox x:Name="AutoRefresh" Grid.Row="1" Grid.Column="1"/>
-                    <TextBlock Grid.Row="2" Text="Night shift starts at (hour, 0-23)" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="NightHour" Grid.Row="2" Grid.Column="1"/>
-                    <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Help}" Margin="10,4,0,0"
-                               Text="A sample is night shift when it is measured after midnight of its MC_DATE, or at/after this hour. Use 0 to only use the after-midnight rule."/>
                     <TextBlock Grid.Row="3" Text="Extra days fetched either side" Style="{StaticResource FieldLabel}"/>
                     <TextBox x:Name="PaddingDays" Grid.Row="3" Grid.Column="1"/>
                     <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource Help}" Margin="10,4,0,0"

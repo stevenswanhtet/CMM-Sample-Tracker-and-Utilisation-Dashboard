@@ -54,6 +54,26 @@ public static class CsvExporter
         return sb.ToString();
     }
 
+    public static string Utilisation(Analysis.UtilisationResult u)
+    {
+        var sb = new StringBuilder();
+        Line(sb, new[] { "Date", "Whole day %", "Day shift %", "Night shift %", "Busy hours", "Available hours", "Idle hours", "Parts", "Day shift parts", "Night shift parts", "In progress" });
+        foreach (var d in u.Days)
+            Line(sb, new[]
+            {
+                d.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Pct(d.Utilisation), Pct(d.DayUtilisation), Pct(d.NightUtilisation),
+                d.BusyHours.ToString("0.00", CultureInfo.InvariantCulture), d.AvailableHours.ToString("0.00", CultureInfo.InvariantCulture),
+                d.IdleHours.ToString("0.00", CultureInfo.InvariantCulture), d.Parts.ToString(), d.DayParts.ToString(), d.NightParts.ToString(), d.InProgress ? "YES" : "",
+            });
+        sb.AppendLine();
+        Line(sb, new[] { "Hour", "Busy %", "Parts per day" });
+        foreach (var h in u.Hours)
+            Line(sb, new[] { $"{h.Hour:00}:00", Pct(h.Utilisation), h.PartsPerDay.ToString("0.0", CultureInfo.InvariantCulture) });
+        return sb.ToString();
+    }
+
+    private static string Pct(double v) => (v * 100).ToString("0.0", CultureInfo.InvariantCulture);
+
     private static void Line(StringBuilder sb, IEnumerable<string> cells) =>
         sb.AppendLine(string.Join(",", cells.Select(Escape)));
 

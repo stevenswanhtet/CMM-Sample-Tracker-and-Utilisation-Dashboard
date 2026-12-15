@@ -134,7 +134,7 @@
                             <ColumnDefinition Width="2*" MinWidth="340"/>
                         </Grid.ColumnDefinitions>
                         <Border Grid.ColumnSpan="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,2,4,8" Margin="0,0,0,8">
-                            <local:SampleBarChart x:Name="SampleChart"/>
+                            <local:BarChart x:Name="SampleChart"/>
                         </Border>
                         <DataGrid x:Name="DaysGrid" Grid.Row="1" SelectionChanged="DaysGrid_SelectionChanged"/>
                         <GridSplitter Grid.Row="1" Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent"/>
@@ -239,8 +239,13 @@
                 <!-- 3. Programs run -->
                 <TabItem Header="  Programs run  ">
                     <DockPanel Margin="8">
+                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,2,4,8" Margin="0,0,0,8">
+                            <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                                <local:BarChart x:Name="ProgramsChart" Horizontal="True"/>
+                            </ScrollViewer>
+                        </Border>
                         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" Style="{StaticResource Label}" TextWrapping="Wrap"
-                                   Text="Parts measured per program per production day (MC_DATE, or the measure date when a part has no MC_DATE). Blank means the program was not run that day."/>
+                                   Text="Parts measured per program per production day (MC_DATE, or the measure date when a part has no MC_DATE). Blank means the program was not run that day. Pick which programs show in Settings › Programs &amp; CMM."/>
                         <DataGrid x:Name="ProgramsGrid" AutoGenerateColumns="True" AutoGeneratingColumn="ProgramsGrid_AutoGeneratingColumn" FrozenColumnCount="2"/>
                     </DockPanel>
                 </TabItem>
@@ -249,6 +254,9 @@
                 <TabItem Header="  Masterpart  ">
                     <DockPanel Margin="8">
                         <TextBlock x:Name="MasterHelp" DockPanel.Dock="Top" Margin="0,0,0,8" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,2,4,8" Margin="0,0,0,8" Height="220">
+                            <local:BarChart x:Name="MasterChart"/>
+                        </Border>
                         <DataGrid x:Name="MasterGrid">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Date" Binding="{Binding Day, StringFormat=ddd dd/MM/yyyy}"/>
@@ -279,6 +287,64 @@
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
+                </TabItem>
+                <!-- 5. CMM utilisation -->
+                <TabItem Header="  CMM utilisation  ">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="8">
+                            <UniformGrid Rows="1" Columns="4" Margin="0,0,0,10">
+                                <Border Style="{StaticResource Card}" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Label}" Text="Whole day (24 h)"/>
+                                        <TextBlock x:Name="UtilAll" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilAllSub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="3,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="UtilDayLabel" Style="{StaticResource Label}" Text="Day shift"/>
+                                        <TextBlock x:Name="UtilDay" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilDaySub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="3,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="UtilNightLabel" Style="{StaticResource Label}" Text="Night shift"/>
+                                        <TextBlock x:Name="UtilNight" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilNightSub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="6,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Label}" Text="Idle time"/>
+                                        <TextBlock x:Name="UtilIdle" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilIdleSub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                            <Border Style="{StaticResource Card}" Height="260" Margin="0,0,0,10">
+                                <local:BarChart x:Name="UtilDayChart"/>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Height="240" Margin="0,0,0,10">
+                                <local:BarChart x:Name="UtilHourChart"/>
+                            </Border>
+                            <DataGrid x:Name="UtilGrid" MaxHeight="360">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding Day, StringFormat=ddd dd/MM/yyyy}"/>
+                                    <DataGridTextColumn Header="Whole day" Binding="{Binding Utilisation, StringFormat=0%}"/>
+                                    <DataGridTextColumn Header="Day shift" Binding="{Binding DayUtilisation, StringFormat=0%}"/>
+                                    <DataGridTextColumn Header="Night shift" Binding="{Binding NightUtilisation, StringFormat=0%}"/>
+                                    <DataGridTextColumn Header="Busy (h)" Binding="{Binding BusyHours, StringFormat=0.0}"/>
+                                    <DataGridTextColumn Header="Idle (h)" Binding="{Binding IdleHours, StringFormat=0.0}"/>
+                                    <DataGridTextColumn Header="Parts" Binding="{Binding Parts}"/>
+                                    <DataGridTextColumn Header="Day parts" Binding="{Binding DayParts}"/>
+                                    <DataGridTextColumn Header="Night parts" Binding="{Binding NightParts}"/>
+                                    <DataGridCheckBoxColumn Header="Today (so far)" Binding="{Binding InProgress}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="UtilNote" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
             </TabControl>
 

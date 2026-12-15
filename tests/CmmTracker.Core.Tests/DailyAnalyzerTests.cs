@@ -205,3 +205,82 @@ public class DailyAnalyzerTests
         Assert.Equal(6, back.SampleRules[0].MachineList.Count);
     }
 }
+
+public class UtilisationTests
+{
+    private static PartRecord P(string program, DateTime t) => new() { Program = program, MeasureDate = t };
+
+    [Fact]
+    public void BusyTime_SplitsIntoShifts_AndNeverOverlaps()
+    {
+        var s = new AppSettings { DefaultCycleMinutes = 30, DayShiftStartHour = 6, NightShiftStartHour = 18 };
+        var d = new DateTime(2026, 12, 1);
+        var parts = new[]
+        {
+            P("A", d.AddHours(10)),             // 09:30-10:00 day
+            P("A", d.AddHours(10).AddMinutes(10)), // only 10 min after the last one: 10:00-10:10
+            P("A", d.AddDays(1).AddHours(2)),   // 01:30-02:00 next calendar day = night shift of Dec 1
+        };
+        var r = UtilisationAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddDays(5));
+        var day = Assert.Single(r.Days);
+        Assert.Equal(24, day.AvailableHours, 3);
+        Assert.Equal(40.0 / 60, day.DayBusyHours, 3);
+        Assert.Equal(0.5, day.NightBusyHours, 3);
+        Assert.Equal(2, day.DayParts);
+        Assert.Equal(1, day.NightParts);
+        Assert.Equal((40.0 / 60 + 0.5) / 24, day.Utilisation, 3);
+        Assert.Equal(0.5, r.Hours.Single(h => h.Hour == 9).Utilisation, 3);
+    }
+
+    [Fact]
+    public void ProgramCycleTime_AndShownPrograms_AreUsed()
+    {
+        var s = new AppSettings
+        {
+            DefaultCycleMinutes = 30,
+            CycleTimes = new() { new ProgramCycleTime { Program = "fast", Minutes = 6 } },
+            ShownPrograms = new() { "FAST" },
+            SampleRules = new(),
+        };
+        var d = new DateTime(2026, 12, 1);
+        var parts = new[] { P("FAST", d.AddHours(8)), P("OTHER DEPT", d.AddHours(12)) };
+        var r = UtilisationAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddDays(5));
+        Assert.Equal(0.1, r.Days[0].BusyHours, 3);
+        Assert.Equal(1, r.Days[0].Parts);
+    }
+
+    [Fact]
+    public void Today_OnlyCountsElapsedTime()
+    {
+        var s = new AppSettings { DefaultCycleMinutes = 60 };
+        var d = new DateTime(2026, 12, 1);
+        var r = UtilisationAnalyzer.Analyze(new[] { P("A", d.AddHours(9)) }, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddHours(10));
+        Assert.Equal(4, r.Days[0].AvailableHours, 3);
+        Assert.Equal(0.25, r.Days[0].Utilisation, 3);
+        Assert.True(r.Days[0].InProgress);
+    }
+
+    [Fact]
+    public void ShownPrograms_FilterProgramsRun_ButKeepSampleAndMasterpartPrograms()
+    {
+        var d = new DateTime(2026, 12, 1);
+        var s = new AppSettings
+        {
+            ShownPrograms = new() { "MINE" },
+            MasterpartPrograms = new() { "MASTER" },
+            SampleRules = new() { new SampleRule { Name = "TMH", Programs = new() { "TMH OP30" } } },
+        };
+        var parts = new[] { P("MINE", d.AddHours(8)), P("OTHER", d.AddHours(8)), P("MASTER", d.AddHours(7)), P("TMH OP30", d.AddHours(9)) };
+        var r = DailyAnalyzer.Analyze(parts, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), DateOnly.FromDateTime(d.AddDays(3)));
+        Assert.Equal(new[] { "MASTER", "MINE", "TMH OP30" }, r.Programs);
+    }
+
+    [Theory]
+    [InlineData(5, false)]
+    [InlineData(6, true)]
+    [InlineData(17, true)]
+    [InlineData(18, false)]
+    [InlineData(23, false)]
+    public void ShiftOf_UsesShiftHours(int hour, bool isDay) =>
+        Assert.Equal(isDay ? DailyAnalyzer.Shift.Day : DailyAnalyzer.Shift.Night, DailyAnalyzer.ShiftOf(new DateTime(2026, 1, 1, hour, 30, 0), 6, 18));
+}
