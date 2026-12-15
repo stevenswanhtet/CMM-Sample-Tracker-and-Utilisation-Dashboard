@@ -47,11 +47,16 @@ public static class Screenshots
         var w = (int)Math.Ceiling(content.ActualWidth * scale);
         var h = (int)Math.Ceiling(content.ActualHeight * scale);
         var bitmap = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        var background = new DrawingVisual();
-        using (var dc = background.RenderOpen())
-            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
-        bitmap.Render(background);
-        bitmap.Render(content);
+        // Draw through a brush so the element's own margin offset doesn't shift it out of the picture.
+        var size = new Rect(0, 0, content.ActualWidth, content.ActualHeight);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, size);
+            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top,
+                ViewboxUnits = BrushMappingMode.Absolute, Viewbox = size }, null, size);
+        }
+        bitmap.Render(visual);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         await using var file = File.Create(path);
