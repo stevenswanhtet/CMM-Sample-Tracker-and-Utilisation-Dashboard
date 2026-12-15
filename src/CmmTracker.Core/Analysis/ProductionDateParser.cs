@@ -12,7 +12,7 @@ public static class ProductionDateParser
         "dd/MM/yyyy", "dd/MM/yyyy HH:mm", "dd/MM/yyyy HH:mm:ss",
         "d/M/yyyy", "d/M/yyyy H:mm", "d/M/yyyy H:mm:ss",
         "dd.MM.yyyy", "dd.MM.yyyy HH:mm", "dd.MM.yyyy HH:mm:ss",
-        "dd-MM-yyyy", "yyyy/MM/dd", "yyyyMMdd", "yyMMdd", "dd/MM/yy", "dd-MMM-yyyy", "d-MMM-yy", "dd MMM yyyy",
+        "dd-MM-yyyy", "yyyy/MM/dd", "yyyyMMdd", "yyMMdd", "dd/MM/yy", "d/M/yy", "dd.MM.yy", "dd-MM-yy", "dd-MMM-yyyy", "d-MMM-yy", "dd MMM yyyy",
     };
 
     public static DateOnly? Parse(TraceValue? value, string? exactFormat = null)

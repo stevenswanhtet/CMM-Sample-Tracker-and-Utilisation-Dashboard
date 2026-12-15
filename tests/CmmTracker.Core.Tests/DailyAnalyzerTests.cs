@@ -137,6 +137,11 @@ public class DailyAnalyzerTests
 
     [Theory]
     [InlineData("01/12/2026", "", 2026, 12, 1)]
+    [InlineData("15/12/2026", "", 2026, 12, 15)]
+    [InlineData("15/12/26", "", 2026, 12, 15)]
+    [InlineData("5/1/26", "", 2026, 1, 5)]
+    [InlineData(" 15/12/26 ", "", 2026, 12, 15)]
+    [InlineData("15/12/26", "dd/MM/yyyy", 2026, 12, 15)]
     [InlineData("2026-12-01", "", 2026, 12, 1)]
     [InlineData("20261201", "", 2026, 12, 1)]
     [InlineData("12-01-26", "MM-dd-yy", 2026, 12, 1)]
