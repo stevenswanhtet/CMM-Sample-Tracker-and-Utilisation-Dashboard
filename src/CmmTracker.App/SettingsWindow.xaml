@@ -191,7 +191,8 @@
                     <DataGrid x:Name="RulesGrid" IsReadOnly="False" CanUserAddRows="False" SelectionUnit="FullRow">
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/>
-                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="90"/>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="80"/>
+                            <DataGridTextColumn Header="Report title" Binding="{Binding Title}" Width="120"/>
                             <DataGridTemplateColumn Header="Programs" Width="220">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -308,7 +309,9 @@
                                    Text="Utilisation is estimated: QC-Calc saves when each part finished, so each part counts as this many minutes on the CMM. Set a time for programs that take longer or shorter."/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                             <TextBlock Text="Default minutes per part" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox x:Name="DefaultCycle" Width="70" Margin="0"/>
+                            <TextBox x:Name="DefaultCycle" Width="60" Margin="0"/>
+                            <TextBlock Text="+ load/unload minutes" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                            <TextBox x:Name="LoadUnload" Width="60" Margin="0" ToolTip="Added to every part, on top of its cycle time"/>
                         </StackPanel>
                         <DataGrid x:Name="CycleGrid" IsReadOnly="False" CanUserAddRows="False" Height="190">
                             <DataGrid.Columns>

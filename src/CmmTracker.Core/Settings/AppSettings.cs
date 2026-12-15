@@ -53,6 +53,9 @@ public sealed class AppSettings
     /// <summary>Estimated CMM minutes per part, used for utilisation when a program has no time of its own.</summary>
     public double DefaultCycleMinutes { get; set; } = 15;
 
+    /// <summary>Minutes the CMM is tied up loading and unloading each part, on top of its cycle time.</summary>
+    public double LoadUnloadMinutes { get; set; } = 5;
+
     /// <summary>CMM minutes per part for particular programs.</summary>
     public List<ProgramCycleTime> CycleTimes { get; set; } = new();
 
@@ -229,6 +232,12 @@ public sealed class SampleRule
 {
     public string Name { get; set; } = "";
 
+    /// <summary>Heading used for this rule in the weekly report, e.g. "Transmission". Blank uses the name.</summary>
+    public string Title { get; set; } = "";
+
+    [JsonIgnore]
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Name : Title.Trim();
+
     /// <summary>QC-Calc programs (exact file names) picked from the database that hold the last-op samples.</summary>
     public List<string> Programs { get; set; } = new();
 
@@ -260,8 +269,9 @@ public sealed class SampleRule
 
     public static List<SampleRule> Defaults() => new()
     {
-        new SampleRule { Name = "TMH", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, RequiredPerDay = 6 },
-        new SampleRule { Name = "CLH", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, RequiredPerDay = 6 },
+        new SampleRule { Name = "TMH", Title = "Transmission", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH", Title = "Clutch", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH short", Title = "Clutch short program", Programs = new() { Data.DemoPartDataSource.ClhShort }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
     };
 }
 

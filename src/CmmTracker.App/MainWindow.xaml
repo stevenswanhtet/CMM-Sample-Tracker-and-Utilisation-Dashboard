@@ -23,6 +23,7 @@
                     <Button Content="30 days" Tag="30" Click="QuickRange_Click" Margin="2,0" MinWidth="60"/>
                     <Button x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" Margin="14,0,4,0" FontWeight="SemiBold"/>
                     <Button Content="Export…" Click="Export_Click"/>
+                    <Button Content="Weekly report…" Click="WeeklyReport_Click"/>
                     <Button Content="Settings" Click="Settings_Click"/>
                 </StackPanel>
             </DockPanel>

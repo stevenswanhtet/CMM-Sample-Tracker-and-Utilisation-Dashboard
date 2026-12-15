@@ -15,6 +15,7 @@ public sealed class DemoPartDataSource : IPartDataSource
     public const string TmhOp30 = "MHEV TMH OP30";
     public const string ClhOp10 = "MHEV CLH OP10";
     public const string ClhOp20 = "MHEV CLH OP20";
+    public const string ClhShort = "MHEV CLH OP20 SHORT";
     public const string OtherDept = "GBX HOUSING OP40";
     public const string Masterpart = "MHEV MASTERPART";
 
@@ -22,7 +23,7 @@ public sealed class DemoPartDataSource : IPartDataSource
 
     public Task<IReadOnlyList<ProgramInfo>> GetProgramsAsync(CancellationToken ct = default)
     {
-        var names = new[] { ClhOp10, ClhOp20, Masterpart, TmhOp10, TmhOp20, TmhOp30, OtherDept };
+        var names = new[] { ClhOp10, ClhOp20, ClhShort, Masterpart, TmhOp10, TmhOp20, TmhOp30, OtherDept };
         IReadOnlyList<ProgramInfo> list = names.Select((n, i) => new ProgramInfo(i + 1, n, false)).ToList();
         return Task.FromResult(list);
     }
@@ -82,6 +83,11 @@ public sealed class DemoPartDataSource : IPartDataSource
                     }
                 }
             }
+
+            // Clutch short program: one part per OP20 machine on the day's fixture.
+            var shortMiss = rnd.NextDouble() < 0.15 ? rnd.Next(1, 7) : -1;
+            for (var m = 1; m <= 6; m++)
+                if (m != shortMiss) Add(ClhShort, $"20.{m}", fixture, day.AddHours(10 + rnd.Next(0, 8)).AddMinutes(rnd.Next(60)), mc);
 
             // Another department's program, which the MHEV* filter hides.
             for (var k = rnd.Next(0, 4); k > 0; k--) Add(OtherDept, "40.1", "F1", day.AddHours(8 + rnd.Next(0, 10)), mc);

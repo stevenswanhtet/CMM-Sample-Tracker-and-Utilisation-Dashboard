@@ -283,7 +283,7 @@ public partial class MainWindow : Window
 
         UtilGrid.ItemsSource = u.Days;
         var custom = _settings.CycleTimes.Count(c => c.Minutes > 0);
-        UtilNote.Text = $"Estimated: QC-Calc records when each part's results were saved, so each part is counted as {_settings.DefaultCycleMinutes:0.#} min on the CMM before that time"
+        UtilNote.Text = $"Estimated: QC-Calc records when each part's results were saved, so each part is counted as {_settings.DefaultCycleMinutes:0.#} min measuring plus {_settings.LoadUnloadMinutes:0.#} min load/unload on the CMM before that time"
             + (custom > 0 ? $" ({custom} program(s) have their own time)" : "")
             + ", never overlapping the part before. Set cycle times in Settings › Programs & CMM. Only the programs shown (Settings › Programs & CMM) are counted.";
     }
@@ -533,6 +533,58 @@ public partial class MainWindow : Window
         StatusText.Text = $"Exported 4 files to {dir}";
         MessageBox.Show(this, $"Saved:\n{Path.GetFileName(dialog.FileName)}\n{Path.GetFileName(samplesPath)}\n{Path.GetFileName(programsPath)}\n{Path.GetFileName(utilPath)}",
             "Export", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async void WeeklyReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_settings.DemoMode && !_settings.Connection.IsConfigured)
+        {
+            MessageBox.Show(this, "Set up the SQL server in Settings first.", "Weekly report", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dialog = new WeeklyReportWindow { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        var monday = dialog.WeekStart;
+        var week = System.Globalization.ISOWeek.GetWeekOfYear(monday.ToDateTime(TimeOnly.MinValue));
+        var save = new SaveFileDialog
+        {
+            Title = "Save weekly report",
+            Filter = "Excel workbook (*.xlsx)|*.xlsx",
+            FileName = $"CMM SC Sample Tracker Week {week} (WC {monday:dd-MM-yyyy}).xlsx",
+        };
+        if (save.ShowDialog(this) != true) return;
+
+        BusyOverlay.Visibility = Visibility.Visible;
+        StatusText.Text = $"Creating the week {week} report…";
+        try
+        {
+            var settings = _settings;
+            var sunday = monday.AddDays(6);
+            var pad = Math.Max(0, settings.FetchPaddingDays);
+            var parts = await CreateSource().GetPartsAsync(monday.AddDays(-pad).ToDateTime(TimeOnly.MinValue), sunday.AddDays(pad + 1).ToDateTime(TimeOnly.MinValue), settings.TraceFields.All());
+            var now = DateTime.Now;
+            var today = DateOnly.FromDateTime(now);
+            var path = save.FileName;
+            await Task.Run(() =>
+            {
+                var analysis = DailyAnalyzer.Analyze(parts, settings, monday, sunday, today, now);
+                var util = UtilisationAnalyzer.Analyze(parts, settings, monday, sunday, now);
+                var report = CmmTracker.Core.Reports.WeeklyReport.Build(analysis, util, settings, monday, now);
+                CmmTracker.Core.Reports.WeeklyReportExcel.Save(report, path);
+            });
+            StatusText.Text = $"Weekly report saved: {path}";
+            if (dialog.OpenWhenDone)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Weekly report failed: " + ex.Message;
+            MessageBox.Show(this, ex.Message, "Weekly report", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            BusyOverlay.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async void Settings_Click(object sender, RoutedEventArgs e)

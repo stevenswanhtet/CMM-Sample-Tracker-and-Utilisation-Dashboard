@@ -75,6 +75,7 @@ public partial class SettingsWindow : Window
         NightHour.Text = settings.NightShiftStartHour.ToString();
         DayHour.Text = settings.DayShiftStartHour.ToString();
         DefaultCycle.Text = settings.DefaultCycleMinutes.ToString("0.##");
+        LoadUnload.Text = settings.LoadUnloadMinutes.ToString("0.##");
         ShownPattern.Text = settings.ShownProgramPattern;
         _shownPrograms = new ObservableCollection<string>(settings.ShownPrograms);
         ShownProgramList.ItemsSource = _shownPrograms;
@@ -119,6 +120,7 @@ public partial class SettingsWindow : Window
         _settings.NightShiftStartHour = ParseInt(NightHour.Text, _settings.NightShiftStartHour, 0, 23);
         _settings.DayShiftStartHour = ParseInt(DayHour.Text, _settings.DayShiftStartHour, 0, 23);
         if (double.TryParse(DefaultCycle.Text.Trim(), out var cycle) && cycle > 0) _settings.DefaultCycleMinutes = Math.Min(cycle, 1440);
+        if (double.TryParse(LoadUnload.Text.Trim(), out var load) && load >= 0) _settings.LoadUnloadMinutes = Math.Min(load, 240);
         CycleGrid.CommitEdit(DataGridEditingUnit.Row, true);
         _settings.ShownPrograms = _shownPrograms.ToList();
         _settings.ShownProgramPattern = ShownPattern.Text.Trim();

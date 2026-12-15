@@ -43,7 +43,7 @@ public sealed class UtilisationResult
 
 /// <summary>
 /// Estimates how busy the single CMM was. QC-Calc stores when each part's results were saved, not when the
-/// measurement started, so each part is taken to occupy the CMM for its program's cycle time before that moment
+/// measurement started, so each part is taken to occupy the CMM for its program's cycle time plus load/unload time before that moment
 /// (never overlapping the previous part, as there is one CMM).
 /// </summary>
 public static class UtilisationAnalyzer
@@ -61,7 +61,7 @@ public static class UtilisationAnalyzer
         foreach (var p in parts.Where(p => p.MeasureDate is not null && settings.IsShownProgram(p.Program)).OrderBy(p => p.MeasureDate))
         {
             var end = p.MeasureDate!.Value;
-            var start = end.AddMinutes(-settings.CycleMinutesFor(p.Program));
+            var start = end.AddMinutes(-(settings.CycleMinutesFor(p.Program) + Math.Max(0, settings.LoadUnloadMinutes)));
             if (start < prevEnd) start = prevEnd;
             if (start < end) intervals.Add((start, end));
             times.Add(end);

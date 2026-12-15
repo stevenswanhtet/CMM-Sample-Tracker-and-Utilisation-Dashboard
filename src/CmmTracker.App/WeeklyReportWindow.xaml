@@ -1,0 +1,25 @@
+<Window x:Class="CmmTracker.App.WeeklyReportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Weekly report" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13" Background="{StaticResource WindowBackBrush}">
+    <StackPanel Margin="16" Width="380">
+        <TextBlock Text="CMM SC Sample Tracker, weekly report" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6"/>
+        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"
+                   Text="Creates an Excel sheet for one week (Monday to Sunday): a table per daily-sample rule by machine and fixture, the masterpart runs, other programs with part counts, and CMM utilisation."/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Week commencing" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <DatePicker x:Name="WeekPicker" Width="130" SelectedDateChanged="WeekPicker_Changed"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="This week" Click="ThisWeek_Click" Margin="0,0,6,0"/>
+            <Button Content="Last week" Click="LastWeek_Click" Margin="0"/>
+        </StackPanel>
+        <TextBlock x:Name="WeekText" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <CheckBox x:Name="OpenAfter" Content="Open the report when it is ready" IsChecked="True" Margin="0,0,0,14"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Create report" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Create_Click"/>
+            <Button Content="Cancel" IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

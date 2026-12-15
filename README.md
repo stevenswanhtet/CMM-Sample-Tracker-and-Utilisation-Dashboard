@@ -34,7 +34,7 @@ It is one self-contained exe: nothing else needs installing. It opens with demo 
 
 ## How utilisation is estimated
 
-QC-Calc stores when each part's results were saved, not when the CMM started measuring it. Each part is counted as busy for its program's cycle time before that moment, never overlapping the part before (there is one CMM). Busy time is then split into day and night shifts. A day runs from the day shift start to the same time next morning, and today only counts the hours so far.
+QC-Calc stores when each part's results were saved, not when the CMM started measuring it. Each part is counted as busy for its program's cycle time plus load/unload time (default 5 minutes) before that moment, never overlapping the part before (there is one CMM). Busy time is then split into day and night shifts. A day runs from the day shift start to the same time next morning, and today only counts the hours so far.
 
 Settings are saved to `%AppData%\CmmSampleTracker\settings.json`. Put a `settings.json` next to the exe to use that one instead (handy for sharing one setup across PCs; the password then has to be entered on each PC).
 
@@ -46,6 +46,10 @@ Settings are saved to `%AppData%\CmmSampleTracker\settings.json`. Put a `setting
 | Check | Samples and masterpart complete, but fixtures were mixed |
 | Missing | A sample or a masterpart run is missing |
 | In progress | Today, not complete yet |
+
+## Weekly report
+
+*Weekly report…* creates an Excel sheet for a chosen week (Monday to Sunday) laid out like the hand-made "CMM SC Sample Tracker": one table per daily-sample rule (Transmission, Clutch, Clutch short program) with a row per machine and fixture and a column per day. Due samples show a green tick when measured and a pink cross when not; the other fixture's days stay blank. It also lists the masterpart runs (morning and night, with times), the other programs run each day with part counts, CMM utilisation per day and notes on any missing samples. Mark NA days and parts awaiting measurement by hand in Excel.
 
 ## Export
 

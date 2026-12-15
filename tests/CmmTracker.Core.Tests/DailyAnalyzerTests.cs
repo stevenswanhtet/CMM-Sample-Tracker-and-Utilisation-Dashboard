@@ -173,7 +173,8 @@ public class DailyAnalyzerTests
         var settings = AppSettings.CreateFirstRun();
         var r = DailyAnalyzer.Analyze(parts, settings, from, to, new DateOnly(2026, 12, 15));
         Assert.Equal(30, r.Days.Count);
-        Assert.True(r.Days.Count(d => d.Status == DayStatus.Ok) > 15);
+        Assert.True(r.Days.Count(d => d.Status == DayStatus.Ok) >= 8, $"OK days: {r.Days.Count(d => d.Status == DayStatus.Ok)}");
+        Assert.True(r.Days.Average(d => d.Measured) > 16);
         Assert.NotEmpty(r.WrongFixtureSamples);
         Assert.All(r.Days, d => Assert.True(d.Rules.All(x => x.Fixtures.Count <= 1)));
         Assert.All(r.Samples, s => Assert.Equal(settings.FixtureSchedule.ExpectedFor(s.ProductionDay), s.Fixture));
@@ -357,7 +358,7 @@ public class UtilisationTests
     [Fact]
     public void BusyTime_SplitsIntoShifts_AndNeverOverlaps()
     {
-        var s = new AppSettings { DefaultCycleMinutes = 30, DayShiftStartHour = 6, NightShiftStartHour = 18, ShownProgramPattern = "" };
+        var s = new AppSettings { DefaultCycleMinutes = 30, LoadUnloadMinutes = 0, DayShiftStartHour = 6, NightShiftStartHour = 18, ShownProgramPattern = "" };
         var d = new DateTime(2026, 12, 1);
         var parts = new[]
         {
@@ -382,6 +383,7 @@ public class UtilisationTests
         var s = new AppSettings
         {
             DefaultCycleMinutes = 30,
+            LoadUnloadMinutes = 0,
             CycleTimes = new() { new ProgramCycleTime { Program = "fast", Minutes = 6 } },
             ShownPrograms = new() { "FAST" },
             ShownProgramPattern = "",
@@ -397,7 +399,7 @@ public class UtilisationTests
     [Fact]
     public void Today_OnlyCountsElapsedTime()
     {
-        var s = new AppSettings { DefaultCycleMinutes = 60, ShownProgramPattern = "" };
+        var s = new AppSettings { DefaultCycleMinutes = 55, LoadUnloadMinutes = 5, ShownProgramPattern = "" };
         var d = new DateTime(2026, 12, 1);
         var r = UtilisationAnalyzer.Analyze(new[] { P("A", d.AddHours(9)) }, s, DateOnly.FromDateTime(d), DateOnly.FromDateTime(d), d.AddHours(10));
         Assert.Equal(4, r.Days[0].AvailableHours, 3);
