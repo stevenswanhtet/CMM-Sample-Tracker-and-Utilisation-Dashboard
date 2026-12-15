@@ -42,7 +42,8 @@ public static class Screenshots
         await Task.Delay(400);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 
-        var content = (FrameworkElement)window.Content;
+        // The window's root element sits at 0,0 and covers the whole client area, margins included.
+        var content = (FrameworkElement)VisualTreeHelper.GetChild(window, 0);
         const double scale = 1.5;
         var w = (int)Math.Ceiling(content.ActualWidth * scale);
         var h = (int)Math.Ceiling(content.ActualHeight * scale);

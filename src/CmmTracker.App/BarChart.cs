@@ -148,7 +148,18 @@ public sealed class BarChart : Border
         return m <= 0 ? 1 : m;
     }
 
-    private static double NiceStep(double max)
+    /// <summary>Counts get whole-number gridlines (0, 1, 2), never 0.5 steps that would show as repeated labels.</summary>
+    private bool WholeNumbers() =>
+        _categories.SelectMany(c => c.Values).All(v => Math.Abs(v - Math.Round(v)) < 1e-9)
+        && (_reference is not { } r || Math.Abs(r.Value - Math.Round(r.Value)) < 1e-9);
+
+    private double NiceStep(double max)
+    {
+        var step = RawNiceStep(max);
+        return WholeNumbers() ? Math.Max(1, Math.Ceiling(step)) : step;
+    }
+
+    private static double RawNiceStep(double max)
     {
         var raw = max / 4;
         var mag = Math.Pow(10, Math.Floor(Math.Log10(raw)));
