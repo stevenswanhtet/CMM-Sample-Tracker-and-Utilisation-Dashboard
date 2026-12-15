@@ -329,6 +329,15 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void RuleWithNoMatchingProgram_IsReported()
+    {
+        var parts = FullDay(Day1, "F1").Where(p => p.Program != "CLH OP20").ToList();
+        parts.Add(Part("MHEV CLUTCH OP20", "20.1", "F1", Day1.ToDateTime(new TimeOnly(9, 0)), Day1.ToString("dd/MM/yyyy")));
+        var r = DailyAnalyzer.Analyze(parts, Settings(), Day1, Day1, Day1.AddDays(5));
+        Assert.Equal(new[] { "CLH" }, r.RulesWithNoParts);
+    }
+
+    [Fact]
     public void Settings_RoundTripJson()
     {
         var s = Settings("A", "B");

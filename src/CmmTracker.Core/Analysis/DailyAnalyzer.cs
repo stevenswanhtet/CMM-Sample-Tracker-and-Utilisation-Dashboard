@@ -153,6 +153,7 @@ public static class DailyAnalyzer
             Masterparts = allMasterparts.OrderByDescending(m => m.Day).ThenBy(m => m.Program).ToList(),
             RuleNames = rules.Select(r => r.Name).ToList(),
             ExtraFields = extraFields,
+            RulesWithNoParts = rules.Where(r => !classified.Any(c => c.Rule == r)).Select(r => r.Name).ToList(),
             Programs = programCounts.Select(p => p.Program).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
             PartsWithoutProductionDate = noDate,
             WrongFixtureSamples = wrongFixture,

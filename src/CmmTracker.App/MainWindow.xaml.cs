@@ -429,6 +429,10 @@ public partial class MainWindow : Window
         DetailTitle.Foreground = Brushes2.ForStatus(day.Status, false);
         DetailIssues.Text = day.Issues;
         RuleCards.ItemsSource = day.Rules;
+        var noParts = _result?.RulesWithNoParts ?? Array.Empty<string>();
+        RuleWarning.Visibility = noParts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RuleWarningText.Text = noParts.Count == 0 ? "" :
+            $"No parts found for {string.Join(" and ", noParts)} in this date range. Open Settings › Daily samples and press Pick… on that rule to choose its last-op program.";
         OtherProgramsList.ItemsSource = day.OtherPrograms;
         NoOtherProgramsText.Visibility = day.OtherPrograms.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var due = _settings.FixtureSchedule.ExpectedFor(day.Day);

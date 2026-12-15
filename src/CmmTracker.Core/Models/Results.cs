@@ -69,6 +69,10 @@ public sealed class RuleDayResult
     public int WrongFixtureParts { get; init; }
     public IReadOnlyList<string> WrongFixtures { get; init; } = Array.Empty<string>();
     public bool FixtureIssue => FixtureMixed || WrongFixtureParts > 0;
+    /// <summary>Programs whose parts fed this rule on the day.</summary>
+    public IReadOnlyList<string> Programs => Samples.Select(x => x.Program).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    public string ProgramsText => Programs.Count == 0 ? (WrongFixtureParts > 0 ? "Only wrong-fixture parts this day" : "No parts on this rule's programs this day") : "Program: " + string.Join(", ", Programs);
+
     public string ExpectedFixtureText => ExpectedFixture is null ? "" : $"Expected fixture: {ExpectedFixture}";
 }
 
@@ -197,6 +201,9 @@ public sealed class AnalysisResult
     public IReadOnlyList<MasterpartDayResult> Masterparts { get; init; } = Array.Empty<MasterpartDayResult>();
     public IReadOnlyList<string> RuleNames { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> ExtraFields { get; init; } = Array.Empty<string>();
+
+    /// <summary>Rules that matched no program with parts in the range (usually a program not picked in Settings).</summary>
+    public IReadOnlyList<string> RulesWithNoParts { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Programs { get; init; } = Array.Empty<string>();
     public int PartsWithoutProductionDate { get; init; }
 
