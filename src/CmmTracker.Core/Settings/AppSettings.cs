@@ -33,6 +33,13 @@ public sealed class AppSettings
         ShownPrograms.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase)) ||
         Analysis.ProgramMatcher.Matches(program, ShownProgramPattern);
 
+    /// <summary>
+    /// When the masterpart must run each day: one run inside each window. Default: a morning run around 7am and a
+    /// night run any time in the night shift. Masterpart runs are placed on days by clock time (a run after midnight
+    /// belongs to the night shift that started the evening before).
+    /// </summary>
+    public List<MasterpartSlot> MasterpartSlots { get; set; } = MasterpartSlot.Defaults();
+
     /// <summary>Which last-op fixture is expected on each MC_DATE. Samples on another fixture are not counted.</summary>
     public FixtureSchedule FixtureSchedule { get; set; } = new();
 
@@ -313,4 +320,30 @@ public sealed class FixtureChangePoint
 {
     public DateOnly Date { get; set; }
     public string Fixture { get; set; } = "F1";
+}
+
+/// <summary>A window in the day when the masterpart must be run once.</summary>
+public sealed class MasterpartSlot
+{
+    public string Name { get; set; } = "";
+    public int FromHour { get; set; }
+    public int ToHour { get; set; }
+
+    public static List<MasterpartSlot> Defaults() => new()
+    {
+        new MasterpartSlot { Name = "Morning", FromHour = 6, ToHour = 9 },
+        new MasterpartSlot { Name = "Night", FromHour = 18, ToHour = 6 },
+    };
+
+    /// <summary>The window on a given day. Hours before the day shift start belong to the next calendar morning.</summary>
+    public (DateTime Start, DateTime End) WindowFor(DateOnly day, int dayShiftStartHour)
+    {
+        var start = day.ToDateTime(new TimeOnly(Math.Clamp(FromHour, 0, 23), 0));
+        if (FromHour < dayShiftStartHour) start = start.AddDays(1);
+        var hours = ((ToHour - FromHour) % 24 + 24) % 24;
+        if (hours == 0) hours = 24;
+        return (start, start.AddHours(hours));
+    }
+
+    public string WindowText => $"{FromHour:00}:00-{ToHour % 24:00}:00";
 }

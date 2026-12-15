@@ -11,8 +11,9 @@ public static class DailyAnalyzer
 {
     private sealed record Classified(PartRecord Part, DateOnly Day, bool IsMasterpart, SampleRule? Rule);
 
-    public static AnalysisResult Analyze(IEnumerable<PartRecord> parts, AppSettings settings, DateOnly from, DateOnly to, DateOnly today)
+    public static AnalysisResult Analyze(IEnumerable<PartRecord> parts, AppSettings settings, DateOnly from, DateOnly to, DateOnly today, DateTime? now = null)
     {
+        var clock = now ?? today.ToDateTime(TimeOnly.MinValue);
         if (to < from) (from, to) = (to, from);
         var fields = settings.TraceFields;
         var extraFields = fields.ExtraClean;
@@ -25,9 +26,16 @@ public static class DailyAnalyzer
         foreach (var part in parts)
         {
             if (!settings.IsShownProgram(part.Program)) continue;
-            var day = ProductionDateParser.Parse(part.GetTrace(fields.ProductionDate), settings.ProductionDateFormat);
-            if (day is null && settings.FallBackToMeasureDate && part.MeasureDate is { } md)
-                day = DateOnly.FromDateTime(md);
+            var isMasterPart = masterSet.Contains(part.Program.Trim());
+            DateOnly? day;
+            if (isMasterPart && part.MeasureDate is { } mt)
+                day = ShiftDay(mt, settings.DayShiftStartHour); // masterpart runs go by clock time: a 01:00 run is last night's
+            else
+            {
+                day = ProductionDateParser.Parse(part.GetTrace(fields.ProductionDate), settings.ProductionDateFormat);
+                if (day is null && settings.FallBackToMeasureDate && part.MeasureDate is { } md)
+                    day = DateOnly.FromDateTime(md);
+            }
             if (day is null)
             {
                 noDate++;
@@ -96,13 +104,24 @@ public static class DailyAnalyzer
             var masterparts = masterSet.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(program =>
             {
                 var runs = dayParts.Where(c => string.Equals(c.Part.Program.Trim(), program, StringComparison.OrdinalIgnoreCase)).ToList();
+                var times = runs.Select(r => r.Part.MeasureDate).OfType<DateTime>().OrderBy(t => t).ToList();
+                var used = new HashSet<DateTime>();
+                var slots = settings.MasterpartSlots.Where(sl => !string.IsNullOrWhiteSpace(sl.Name)).Select(sl =>
+                {
+                    var (start, end) = sl.WindowFor(day, settings.DayShiftStartHour);
+                    var run = times.FirstOrDefault(t => t >= start && t < end && !used.Contains(t));
+                    DateTime? runAt = run == default ? null : run;
+                    if (runAt is { } r) used.Add(r);
+                    return new MasterpartSlotResult { Name = sl.Name, Window = sl.WindowText, RunAt = runAt, Due = end <= clock };
+                }).ToList();
                 return new MasterpartDayResult
                 {
                     Day = day,
                     Program = program,
                     Runs = runs.Count,
-                    FirstRun = runs.Min(r => r.Part.MeasureDate),
-                    LastRun = runs.Max(r => r.Part.MeasureDate),
+                    FirstRun = times.Count > 0 ? times[0] : null,
+                    LastRun = times.Count > 0 ? times[^1] : null,
+                    Slots = slots,
                 };
             }).ToList();
             allMasterparts.AddRange(masterparts);
@@ -139,6 +158,9 @@ public static class DailyAnalyzer
             WrongFixtureSamples = wrongFixture,
         };
     }
+
+    /// <summary>The day a clock time belongs to when days run from the day shift start to the next morning.</summary>
+    public static DateOnly ShiftDay(DateTime t, int dayShiftStartHour) => DateOnly.FromDateTime(t.AddHours(-Math.Clamp(dayShiftStartHour, 0, 23)));
 
     public static bool IsNightShift(DateTime? measured, DateOnly productionDay, int dayShiftStartHour, int nightShiftStartHour)
     {
@@ -216,7 +238,8 @@ public static class DailyAnalyzer
         if (rules.Count == 0 && masterparts.Count == 0) return DayStatus.NoRequirement;
         var complete = rules.All(r => r.Met) && masterparts.All(m => m.Ran);
         var fixtureMixed = rules.Any(r => r.FixtureMixed);
-        if (day >= today && !complete) return DayStatus.InProgress;
+        if (!complete && (day >= today || (masterparts.Any(m => m.Pending) && rules.All(r => r.Met) && !masterparts.Any(m => m.MissedSlots.Any()))))
+            return DayStatus.InProgress;
         if (!complete) return DayStatus.Missing;
         return fixtureMixed ? DayStatus.Warning : DayStatus.Ok;
     }

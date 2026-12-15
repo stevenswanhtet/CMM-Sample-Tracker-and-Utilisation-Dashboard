@@ -155,9 +155,12 @@
                                             <Border CornerRadius="4" Padding="8,4" Margin="0,0,0,4" Background="{Binding Ran, Converter={StaticResource OkBadBack}}">
                                                 <DockPanel>
                                                     <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}">
-                                                        <Run Text="{Binding Runs, Mode=OneWay}"/><Run Text=" run(s)  "/><Run Text="{Binding FirstRun, Mode=OneWay, StringFormat=HH:mm}"/>
+                                                        <Run Text="{Binding Runs, Mode=OneWay}"/><Run Text=" run(s)"/>
                                                     </TextBlock>
-                                                    <TextBlock Text="{Binding Program}" FontWeight="SemiBold" Foreground="{Binding Ran, Converter={StaticResource OkBadFore}}"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Program}" FontWeight="SemiBold" Foreground="{Binding Ran, Converter={StaticResource OkBadFore}}"/>
+                                                        <TextBlock Text="{Binding SlotsText}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                                    </StackPanel>
                                                 </DockPanel>
                                             </Border>
                                         </DataTemplate>
@@ -265,6 +268,8 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Runs" Binding="{Binding Runs}"/>
+                                <DataGridTextColumn Header="Required" Binding="{Binding Required}"/>
+                                <DataGridTextColumn Header="Runs by window" Binding="{Binding SlotsText}" Width="2*"/>
                                 <DataGridTextColumn Header="First run" Binding="{Binding FirstRun, StringFormat=dd/MM HH:mm}"/>
                                 <DataGridTextColumn Header="Last run" Binding="{Binding LastRun, StringFormat=dd/MM HH:mm}"/>
                             </DataGrid.Columns>

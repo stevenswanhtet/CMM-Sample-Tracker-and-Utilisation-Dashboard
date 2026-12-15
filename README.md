@@ -6,7 +6,7 @@ A Windows desktop dashboard that reads QC-Calc's SQL Server database and shows, 
 - **Fixture due each day**: the last-op fixture alternates daily (F1 on 15/12/2026, then F2, F1 …). Parts on the wrong fixture for their MC_DATE are not counted as samples and are noted on the day. Change the rotation in *Settings › Daily samples*, or with *Change fixture from this day…* in the day panel. With the schedule off, a day mixing fixtures is flagged instead.
 - **Other programs**: click a day to see which other programs from your list were run that day.
 - **Bar chart**: samples measured per day for each daily-sample program (e.g. TMH and CLH) against the required count. Hover a day for details, click it to select it.
-- **Masterpart**: whether the masterpart program you pick was run that day, how many times and when.
+- **Masterpart**: whether the masterpart program you pick had its required runs: by default one in the morning (06:00-09:00, around 7am) and one any time in the night shift (18:00-06:00). Runs are placed on days by clock time, so a 01:00 run counts for the night shift that started the evening before. A day is only flagged once a window has closed without a run. Change the windows in *Settings › Masterpart*.
 - **Programs run**: a bar chart of parts per program, plus parts per program per day. Only the programs your department uses are shown (pick them in Settings).
 - **CMM utilisation**: how busy the CMM was for the whole day, the day shift and the night shift, per day and by hour of the day, with idle time.
 - **Night shift**: samples measured in the night shift or after midnight of their production date.

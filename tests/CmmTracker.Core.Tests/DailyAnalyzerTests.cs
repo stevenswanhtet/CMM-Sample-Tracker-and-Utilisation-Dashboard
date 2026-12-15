@@ -43,7 +43,8 @@ public class DailyAnalyzerTests
             list.Add(Part("TMH OP30", $"OP30-{m}", fixture, dt.AddMinutes(m), mc));
             list.Add(Part("CLH OP20", $"OP20-{m}", fixture, dt.AddMinutes(m), mc));
         }
-        list.Add(Part("TMH MASTER", null, null, dt.AddHours(-3), null));
+        list.Add(Part("TMH MASTER", null, null, dt.AddHours(-2), null));      // 07:00 morning run
+        list.Add(Part("TMH MASTER", null, null, dt.AddHours(14), null));      // 23:00 night run
         return list;
     }
 
@@ -100,7 +101,7 @@ public class DailyAnalyzerTests
         var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
         Assert.Equal(DayStatus.Missing, day.Status);
         Assert.False(day.MasterpartRan);
-        Assert.Equal("No", day.MasterpartText);
+        Assert.Equal("0/2 (no morning, night)", day.MasterpartText);
     }
 
     [Fact]
@@ -123,7 +124,7 @@ public class DailyAnalyzerTests
         parts.Add(Part("TMH OP30 MASTER", "OP30-1", "F1", Day1.ToDateTime(new TimeOnly(6, 0)), null));
         var r = DailyAnalyzer.Analyze(parts, Settings("TMH OP30 MASTER"), Day1, Day1, Day1.AddDays(5));
         Assert.DoesNotContain(r.Samples, s => s.Program == "TMH OP30 MASTER");
-        Assert.True(r.Days.Single().MasterpartRan);
+        Assert.Equal(1, r.Days.Single().MasterpartRuns);
     }
 
     [Fact]
@@ -279,6 +280,47 @@ public class DailyAnalyzerTests
         parts.Add(Part("CLH OP10", "10.3", "F1", t, Day1.ToString("dd/MM/yyyy")));
         var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
         Assert.Equal(new[] { ("TMH OP10", 2), ("CLH OP10", 1) }, day.OtherPrograms.Select(p => (p.Program, p.Parts)));
+    }
+
+    [Fact]
+    public void Masterpart_NeedsMorningAndNightRuns()
+    {
+        var parts = FullDay(Day1, "F1").Where(p => p.Program != "TMH MASTER").ToList();
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(7, 5)), null));
+        var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
+        Assert.Equal(DayStatus.Missing, day.Status);
+        Assert.Equal("1/2 (no night)", day.MasterpartText);
+        Assert.Contains("Masterpart night run missing", day.Issues);
+
+        // Night run after midnight still counts for the evening before.
+        parts.Add(Part("TMH MASTER", null, null, Day1.AddDays(1).ToDateTime(new TimeOnly(2, 30)), null));
+        var r = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1.AddDays(1), Day1.AddDays(5));
+        var d1 = r.Days.Single(d => d.Day == Day1);
+        Assert.Equal(DayStatus.Ok, d1.Status);
+        Assert.Equal("2/2", d1.MasterpartText);
+        Assert.Equal(0, r.Days.Single(d => d.Day == Day1.AddDays(1)).MasterpartRuns);
+    }
+
+    [Fact]
+    public void Masterpart_TwoMorningRunsDoNotCoverNight()
+    {
+        var parts = FullDay(Day1, "F1").Where(p => p.Program != "TMH MASTER").ToList();
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(7, 0)), null));
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(8, 0)), null));
+        var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(5)).Days.Single();
+        Assert.False(day.MasterpartRan);
+        Assert.Equal(2, day.MasterpartRuns);
+    }
+
+    [Fact]
+    public void Masterpart_NightStillOpen_IsInProgress()
+    {
+        var parts = FullDay(Day1, "F1").Where(p => p.Program != "TMH MASTER").ToList();
+        parts.Add(Part("TMH MASTER", null, null, Day1.ToDateTime(new TimeOnly(7, 0)), null));
+        // It is 03:00 the next morning: the night window (18:00-06:00) is still open.
+        var day = DailyAnalyzer.Analyze(parts, Settings("TMH MASTER"), Day1, Day1, Day1.AddDays(1), Day1.AddDays(1).ToDateTime(new TimeOnly(3, 0))).Days.Single();
+        Assert.Equal(DayStatus.InProgress, day.Status);
+        Assert.Equal("1/2 so far", day.MasterpartText);
     }
 
     [Fact]

@@ -17,6 +17,7 @@ public partial class SettingsWindow : Window
     private readonly ObservableCollection<string> _shownPrograms;
     private readonly ObservableCollection<ProgramCycleTime> _cycleTimes;
     private readonly ObservableCollection<FixtureChangeRow> _fixtureChanges;
+    private readonly ObservableCollection<MasterpartSlot> _slots;
     private IReadOnlyList<string>? _dbPrograms;
     private IReadOnlyList<string>? _dbFields;
 
@@ -59,6 +60,9 @@ public partial class SettingsWindow : Window
         FixtureAlternate.Unchecked += (_, _) => UpdateFixturePreview();
         FixtureNames.TextChanged += (_, _) => UpdateFixturePreview();
         UpdateFixturePreview();
+
+        _slots = new ObservableCollection<MasterpartSlot>(settings.MasterpartSlots);
+        SlotGrid.ItemsSource = _slots;
 
         _rules = new ObservableCollection<SampleRule>(settings.SampleRules);
         RulesGrid.ItemsSource = _rules;
@@ -104,6 +108,9 @@ public partial class SettingsWindow : Window
 
         _settings.SampleRules = _rules.Where(r => !string.IsNullOrWhiteSpace(r.Name)).ToList();
         FixtureGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        SlotGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        _settings.MasterpartSlots = _slots.Where(sl => !string.IsNullOrWhiteSpace(sl.Name))
+            .Select(sl => new MasterpartSlot { Name = sl.Name.Trim(), FromHour = Math.Clamp(sl.FromHour, 0, 23), ToHour = Math.Clamp(sl.ToHour, 0, 24) % 24 }).ToList();
         _settings.FixtureSchedule = ReadFixtureSchedule();
         _settings.MasterpartPrograms = _programs.Where(p => p.IsSelected).Select(p => p.Name).Take(1).ToList();
 
@@ -425,6 +432,18 @@ public partial class SettingsWindow : Window
         ProgramsStatus.Text = ticked.Count == 0
             ? "No masterpart program ticked."
             : $"Masterpart program: {ticked[0]}";
+    }
+
+    private void AddSlot_Click(object sender, RoutedEventArgs e)
+    {
+        var slot = new MasterpartSlot { Name = "Run", FromHour = 12, ToHour = 14 };
+        _slots.Add(slot);
+        SlotGrid.SelectedItem = slot;
+    }
+
+    private void RemoveSlot_Click(object sender, RoutedEventArgs e)
+    {
+        if (SlotGrid.SelectedItem is MasterpartSlot slot) _slots.Remove(slot);
     }
 
     private void AddRule_Click(object sender, RoutedEventArgs e)

@@ -82,7 +82,33 @@ public sealed class MasterpartDayResult
     public int Runs { get; init; }
     public DateTime? FirstRun { get; init; }
     public DateTime? LastRun { get; init; }
-    public bool Ran => Runs > 0;
+    public IReadOnlyList<MasterpartSlotResult> Slots { get; init; } = Array.Empty<MasterpartSlotResult>();
+
+    /// <summary>Required runs: one per slot (or one a day when no slots are set).</summary>
+    public int Required => Math.Max(1, Slots.Count);
+
+    /// <summary>Every slot has its run (or, with no slots, it ran at least once).</summary>
+    public bool Ran => Slots.Count == 0 ? Runs > 0 : Slots.All(s => s.Done);
+
+    /// <summary>A slot has no run yet but its window is still open.</summary>
+    public bool Pending => Slots.Any(s => !s.Done && !s.Due);
+
+    public int SlotsDone => Slots.Count(s => s.Done);
+    public string SlotsText => Slots.Count == 0 ? (Ran ? "Yes" : "No") : string.Join("  ·  ", Slots.Select(s => s.Text));
+    public IEnumerable<MasterpartSlotResult> MissedSlots => Slots.Where(s => !s.Done && s.Due);
+}
+
+/// <summary>One required masterpart run (e.g. morning) on one day.</summary>
+public sealed class MasterpartSlotResult
+{
+    public string Name { get; init; } = "";
+    public string Window { get; init; } = "";
+    public DateTime? RunAt { get; init; }
+
+    /// <summary>The window has closed.</summary>
+    public bool Due { get; init; }
+    public bool Done => RunAt is not null;
+    public string Text => Done ? $"{Name} {RunAt:HH:mm}" : Due ? $"{Name} missed ({Window})" : $"{Name} due {Window}";
 }
 
 /// <summary>Everything about one production day.</summary>
@@ -108,7 +134,18 @@ public sealed class DaySummary
     public int Measured => Rules.Sum(r => Math.Min(r.Measured, r.Required));
     public DayStatus Status { get; init; }
 
-    public string MasterpartText => !MasterpartConfigured ? "Not set" : MasterpartRan ? $"Yes ({MasterpartRuns})" : MasterpartRuns > 0 ? $"Partly ({MasterpartRuns})" : "No";
+    public string MasterpartText
+    {
+        get
+        {
+            if (!MasterpartConfigured) return "Not set";
+            var m = Masterparts[0];
+            if (m.Slots.Count == 0) return MasterpartRan ? $"Yes ({MasterpartRuns})" : "No";
+            var missed = m.MissedSlots.Select(s => s.Name).ToList();
+            var text = $"{m.SlotsDone}/{m.Slots.Count}";
+            return missed.Count > 0 ? $"{text} (no {string.Join(", ", missed).ToLowerInvariant()})" : m.Pending ? $"{text} so far" : text;
+        }
+    }
 
     public string StatusText => Status switch
     {
@@ -136,8 +173,11 @@ public sealed class DaySummary
             }
             if (MasterpartConfigured)
             {
-                foreach (var m in Masterparts.Where(m => !m.Ran))
-                    issues.Add($"Masterpart not run: {m.Program}");
+                foreach (var m in Masterparts)
+                {
+                    if (m.Slots.Count == 0 && !m.Ran) issues.Add($"Masterpart not run: {m.Program}");
+                    foreach (var slot in m.MissedSlots) issues.Add($"Masterpart {slot.Name.ToLowerInvariant()} run missing ({slot.Window})");
+                }
             }
             return string.Join("; ", issues);
         }

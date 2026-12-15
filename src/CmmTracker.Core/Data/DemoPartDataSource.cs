@@ -85,7 +85,9 @@ public sealed class DemoPartDataSource : IPartDataSource
 
             // Another department's program, which the MHEV* filter hides.
             for (var k = rnd.Next(0, 4); k > 0; k--) Add(OtherDept, "40.1", "F1", day.AddHours(8 + rnd.Next(0, 10)), mc);
-            if (rnd.NextDouble() > 0.1) Add(Masterpart, "CMM", "", day.AddHours(6).AddMinutes(rnd.Next(0, 30)), null);
+            // Masterpart: morning around 7am, and one in the night shift (time varies).
+            if (rnd.NextDouble() > 0.08) Add(Masterpart, "CMM", "", day.AddHours(6).AddMinutes(40 + rnd.Next(0, 50)), null);
+            if (rnd.NextDouble() > 0.12) Add(Masterpart, "CMM", "", day.AddHours(18).AddMinutes(45 + rnd.Next(0, 300)), null);
         }
         IReadOnlyList<PartRecord> result = parts;
         return Task.FromResult(result);

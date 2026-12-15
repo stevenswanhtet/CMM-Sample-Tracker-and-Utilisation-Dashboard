@@ -215,7 +215,7 @@
             <TabItem Header="  Masterpart  ">
                 <DockPanel Margin="16">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
-                               Text="Tick the QC-Calc program used for the masterpart. The dashboard shows whether it was run every day. Press Load to list the programs in the database."/>
+                               Text="Tick the QC-Calc program used for the masterpart. Press Load to list the programs in the database."/>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                         <Button Content="Load programs" Click="LoadPrograms_Click" Margin="0,0,10,0"/>
                         <TextBlock Text="Search" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -223,6 +223,23 @@
                         <CheckBox x:Name="ShowArchived" Content="Show archived" VerticalAlignment="Center" Margin="12,0,0,0" Checked="ProgramSearch_TextChanged" Unchecked="ProgramSearch_TextChanged"/>
                         <CheckBox x:Name="ShowTickedOnly" Content="Ticked only" VerticalAlignment="Center" Margin="12,0,0,0" Checked="ProgramSearch_TextChanged" Unchecked="ProgramSearch_TextChanged"/>
                     </StackPanel>
+                    <GroupBox DockPanel.Dock="Bottom" Header="When it must run" Margin="0,10,0,0" Padding="8">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                                <Button Content="Add window" Click="AddSlot_Click" Margin="0,0,0,6"/>
+                                <Button Content="Remove selected" Click="RemoveSlot_Click"/>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
+                                       Text="One run is needed inside each window every day (hours 0-23). A window that passes midnight, like 18 to 6, covers the whole night shift. A day is only flagged once a window has closed without a run."/>
+                            <DataGrid x:Name="SlotGrid" IsReadOnly="False" CanUserAddRows="False" Height="90">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Run" Binding="{Binding Name}" Width="*"/>
+                                    <DataGridTextColumn Header="From hour" Binding="{Binding FromHour}" Width="90"/>
+                                    <DataGridTextColumn Header="To hour" Binding="{Binding ToHour}" Width="90"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </GroupBox>
                     <TextBlock x:Name="ProgramsStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
                     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
                         <ListBox x:Name="ProgramList" BorderThickness="0">

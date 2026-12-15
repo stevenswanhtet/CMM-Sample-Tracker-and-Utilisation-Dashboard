@@ -107,7 +107,7 @@ public partial class MainWindow : Window
             var parts = await source.GetPartsAsync(fetchFrom, fetchTo, settings.TraceFields.All());
             var today = DateOnly.FromDateTime(DateTime.Today);
             var now = DateTime.Now;
-            var result = await Task.Run(() => DailyAnalyzer.Analyze(parts, settings, from, to, today));
+            var result = await Task.Run(() => DailyAnalyzer.Analyze(parts, settings, from, to, today, now));
             var util = await Task.Run(() => UtilisationAnalyzer.Analyze(parts, settings, from, to, now));
             _result = result;
             _util = util;
@@ -220,17 +220,26 @@ public partial class MainWindow : Window
             MasterChart.SetData("Masterpart runs per day", null, Array.Empty<string>(), Array.Empty<BarCategory>(), emptyText: "Pick the masterpart program in Settings › Masterpart.");
             return;
         }
-        var cats = r.Days.Reverse().Select(d => new BarCategory
+        var slots = _settings.MasterpartSlots.Where(s => !string.IsNullOrWhiteSpace(s.Name)).ToList();
+        var required = Math.Max(1, slots.Count);
+        var cats = r.Days.Reverse().Select(d =>
         {
-            Label = d.Day.ToString("dd/MM"),
-            Values = new[] { (double)d.MasterpartRuns },
-            ShowLabel = new[] { d.MasterpartRuns == 0 && d.Status != DayStatus.InProgress },
-            Marker = d.MasterpartRan ? Brushes2.Get("OkBrush") : d.Status == DayStatus.InProgress ? Brushes2.Get("InfoBrush") : Brushes2.Get("BadBrush"),
-            Tooltip = $"{d.Day:ddd dd/MM/yyyy}\nMasterpart: {d.MasterpartText}" + (d.Masterparts.FirstOrDefault()?.FirstRun is { } t ? $"\nFirst run {t:HH:mm}" : ""),
-            Tag = d.Day,
+            var m = d.Masterparts.FirstOrDefault();
+            var missed = m?.MissedSlots.Any() == true || (m is { Slots.Count: 0, Ran: false } && d.Status != DayStatus.InProgress);
+            return new BarCategory
+            {
+                Label = d.Day.ToString("dd/MM"),
+                Values = new[] { (double)(m?.Runs ?? 0) },
+                ShowLabel = new[] { missed },
+                Marker = d.MasterpartRan ? Brushes2.Get("OkBrush") : missed ? Brushes2.Get("BadBrush") : Brushes2.Get("InfoBrush"),
+                Tooltip = $"{d.Day:ddd dd/MM/yyyy}\nMasterpart: {d.MasterpartText}" + (m is null ? "" : "\n" + m.SlotsText.Replace("  ·  ", "\n")),
+                Tag = d.Day,
+            };
         }).ToList();
-        MasterChart.SetData($"Masterpart runs per day: {_settings.MasterpartPrograms[0]}", "A 0 marks a finished day with no masterpart run; the dot under each day is green when it ran.",
-            new[] { "Runs" }, cats, v => v.ToString("0"), max: 1);
+        var slotText = slots.Count == 0 ? "at least once a day" : string.Join(" and ", slots.Select(s => $"{s.Name.ToLowerInvariant()} ({s.WindowText})"));
+        MasterChart.SetData($"Masterpart runs per day: {_settings.MasterpartPrograms[0]}",
+            $"Needs one run {slotText}. A number marks a day with a missed run; the dot under each day is green when every run was done.",
+            new[] { "Runs" }, cats, v => v.ToString("0"), reference: ("Required", required));
     }
 
     private void RenderUtilisation(UtilisationResult u)
