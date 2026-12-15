@@ -221,7 +221,6 @@
                                 <DataGridTextColumn Header="Machine" Binding="{Binding Machine}"/>
                                 <DataGridTextColumn Header="Fixture" Binding="{Binding Fixture}"/>
                                 <DataGridTextColumn Header="DMC serial" Binding="{Binding Serial}"/>
-                                <DataGridTextColumn Header="Run on" Binding="{Binding MeasureDate, StringFormat=dd/MM/yyyy HH:mm}"/>
                                 <DataGridTextColumn Header="MC_DATE value" Binding="{Binding ProductionDateRaw}"/>
                                 <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*"/>
                             </DataGrid.Columns>
