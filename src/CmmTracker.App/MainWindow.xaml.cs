@@ -141,7 +141,6 @@ public partial class MainWindow : Window
         DayStrip.ItemsSource = r.Days.Reverse().ToList();
 
         RenderSampleChart(r);
-        RenderProgramsChart(r);
         RenderMasterChart(r);
         BuildDaysGrid(r);
         DaysGrid.ItemsSource = r.Days;
@@ -154,7 +153,6 @@ public partial class MainWindow : Window
         SampleRuleFilter.SelectionChanged += SampleFilter_Changed;
         ApplySampleFilter();
 
-        ProgramsGrid.ItemsSource = BuildProgramTable(r).DefaultView;
 
         MasterGrid.ItemsSource = r.Masterparts;
         MasterHelp.Text = masterConfigured
@@ -169,7 +167,7 @@ public partial class MainWindow : Window
         // Yesterday is a finished day, so its card shows a complete picture (Days is newest first).
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (_result.Days.FirstOrDefault(d => d.Day < today) is { } yesterday) SelectDay(yesterday);
-        var names = new[] { "1 Daily overview", "2 Samples", "3 Programs run", "4 Masterpart", "5 CMM utilisation" };
+        var names = new[] { "1 Daily overview", "2 Samples", "3 Masterpart", "4 CMM utilisation" };
         for (var i = 0; i < Tabs.Items.Count && i < names.Length; i++)
         {
             Tabs.SelectedIndex = i;
@@ -215,21 +213,6 @@ public partial class MainWindow : Window
         }).ToList();
         SampleChart.SetData("Daily samples measured", "One sample per machine counts. Numbers mark days short of the requirement; the dot under each day is its status.",
             r.RuleNames, cats, v => v.ToString("0"), reference: required > 0 ? ("Required", required) : null, emptyText: "No daily sample rules set up.");
-    }
-
-    private void RenderProgramsChart(AnalysisResult r)
-    {
-        var cats = r.Programs
-            .Select(p => (Program: p, Parts: r.ProgramCounts.Where(c => c.Program == p).Sum(c => c.Parts), Days: r.ProgramCounts.Count(c => c.Program == p && c.Parts > 0),
-                First: r.ProgramCounts.First(c => c.Program == p)))
-            .OrderByDescending(x => x.Parts)
-            .Select(x => new BarCategory
-            {
-                Label = x.Program,
-                Values = new[] { (double)x.Parts },
-                Tooltip = $"{x.Program}\n{x.Parts} parts on {x.Days} day(s)" + (x.First.IsMasterpart ? "\nMasterpart program" : x.First.SampleRule is { } rule ? $"\n{rule} daily-sample program" : ""),
-            }).ToList();
-        ProgramsChart.SetData("Parts measured per program", $"{r.From:dd/MM} to {r.To:dd/MM}, most used first.", new[] { "Parts" }, cats, v => v.ToString("0"));
     }
 
     private void RenderMasterChart(AnalysisResult r)
@@ -325,21 +308,18 @@ public partial class MainWindow : Window
     private void BuildDaysGrid(AnalysisResult r)
     {
         DaysGrid.Columns.Clear();
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Date", Binding = new Binding(nameof(DaySummary.Day)) { StringFormat = "dd/MM/yyyy" } });
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Day", Binding = new Binding(nameof(DaySummary.DayName)) });
+        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Date", Binding = new Binding(nameof(DaySummary.DateText)) });
+        DaysGrid.Columns.Add(new DataGridTemplateColumn { Header = "Fixture", CellTemplate = FixturePill() });
         for (var i = 0; i < r.RuleNames.Count; i++)
         {
+            var style = FlagStyle($"Rules[{i}].Met", false, "BadBackBrush", "BadBrush");
+            style.Setters.Add(new Setter(ToolTipProperty, new Binding($"Rules[{i}].CompactTooltip")));
             DaysGrid.Columns.Add(new DataGridTextColumn
             {
-                Header = $"{r.RuleNames[i]} samples",
-                Binding = new Binding($"Rules[{i}].CountText"),
-                CellStyle = FlagStyle($"Rules[{i}].Met", false, "BadBackBrush", "BadBrush"),
-            });
-            DaysGrid.Columns.Add(new DataGridTextColumn
-            {
-                Header = $"{r.RuleNames[i]} fixture",
-                Binding = new Binding($"Rules[{i}].FixtureText"),
-                CellStyle = FlagStyle($"Rules[{i}].FixtureIssue", true, "WarnBackBrush", "WarnBrush"),
+                Header = r.RuleNames[i],
+                Binding = new Binding($"Rules[{i}].CompactText"),
+                CellStyle = style,
+                MinWidth = 70,
             });
         }
         DaysGrid.Columns.Add(new DataGridTextColumn
@@ -348,16 +328,31 @@ public partial class MainWindow : Window
             Binding = new Binding(nameof(DaySummary.MasterpartText)),
             CellStyle = MasterpartStyle(),
         });
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Programs run", Binding = new Binding(nameof(DaySummary.ProgramsRun)) });
         DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Parts", Binding = new Binding(nameof(DaySummary.PartsMeasured)) });
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Night", Binding = new Binding(nameof(DaySummary.NightShiftSamples)) });
 
         var statusStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
         statusStyle.Setters.Add(new Setter(BackgroundProperty, new Binding(nameof(DaySummary.Status)) { Converter = (IValueConverter)FindResource("StatusBack") }));
         statusStyle.Setters.Add(new Setter(ForegroundProperty, new Binding(nameof(DaySummary.Status)) { Converter = (IValueConverter)FindResource("StatusFore") }));
         statusStyle.Setters.Add(new Setter(FontWeightProperty, FontWeights.SemiBold));
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Status", Binding = new Binding(nameof(DaySummary.StatusText)), CellStyle = statusStyle });
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Issues", Binding = new Binding(nameof(DaySummary.Issues)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        statusStyle.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(DaySummary.Issues))));
+        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Status", Binding = new Binding(nameof(DaySummary.StatusText)), CellStyle = statusStyle, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+    }
+
+    /// <summary>A small neutral tag showing the day's fixture, e.g. "F1".</summary>
+    private static DataTemplate FixturePill()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xE8, 0xEC, 0xF2)));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        border.SetValue(Border.PaddingProperty, new Thickness(7, 1, 7, 1));
+        border.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        border.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(nameof(DaySummary.Fixture)));
+        text.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        text.SetValue(TextBlock.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0x33, 0x3D, 0x4A)));
+        border.AppendChild(text);
+        return new DataTemplate { VisualTree = border };
     }
 
     private Style FlagStyle(string path, bool flagValue, string backKey, string foreKey)
@@ -382,53 +377,6 @@ public partial class MainWindow : Window
         multi.Setters.Add(new Setter(FontWeightProperty, FontWeights.SemiBold));
         style.Triggers.Add(multi);
         return style;
-    }
-
-    private static DataTable BuildProgramTable(AnalysisResult r)
-    {
-        var table = new DataTable();
-        table.Columns.Add("Program", typeof(string));
-        table.Columns.Add("Type", typeof(string));
-        var days = Enumerable.Range(0, r.To.DayNumber - r.From.DayNumber + 1).Select(i => r.From.AddDays(i))
-            .Where(d => d <= DateOnly.FromDateTime(DateTime.Today)).Reverse().ToList();
-        foreach (var d in days) table.Columns.Add(d.ToString("ddd dd MMM"), typeof(int));
-        table.Columns.Add("Total", typeof(int));
-
-        var lookup = r.ProgramCounts.ToDictionary(p => (p.Program, p.Day), p => p.Parts);
-        foreach (var program in r.Programs)
-        {
-            var first = r.ProgramCounts.First(p => p.Program == program);
-            var row = table.NewRow();
-            row[0] = program;
-            row[1] = first.IsMasterpart ? "Masterpart" : first.SampleRule is { } rule ? $"{rule} sample" : "";
-            var total = 0;
-            for (var i = 0; i < days.Count; i++)
-            {
-                if (lookup.TryGetValue((program, days[i]), out var n))
-                {
-                    row[i + 2] = n;
-                    total += n;
-                }
-            }
-            row["Total"] = total;
-            table.Rows.Add(row);
-        }
-        return table;
-    }
-
-    private void ProgramsGrid_AutoGeneratingColumn(object? sender, DataGridAutoGeneratingColumnEventArgs e)
-    {
-        // Column names hold spaces, so bind by indexer rather than letting WPF parse the name as a path.
-        if (e.Column is DataGridBoundColumn bound)
-            bound.Binding = new Binding($"[{e.PropertyName}]");
-        if (e.PropertyType == typeof(int) && e.Column is DataGridTextColumn col)
-        {
-            var style = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
-            style.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Right));
-            col.CellStyle = style;
-            col.MinWidth = 54;
-        }
-        if (e.PropertyName == "Program") e.Column.MinWidth = 200;
     }
 
     private void DaysGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => ShowDay(DaysGrid.SelectedItem as DaySummary);

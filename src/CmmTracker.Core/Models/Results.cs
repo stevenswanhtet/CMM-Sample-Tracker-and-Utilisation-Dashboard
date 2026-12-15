@@ -73,6 +73,16 @@ public sealed class RuleDayResult
     public IReadOnlyList<string> Programs => Samples.Select(x => x.Program).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     public string ProgramsText => Programs.Count == 0 ? (WrongFixtureParts > 0 ? "Only wrong-fixture parts this day" : "No parts on this rule's programs this day") : "Program: " + string.Join(", ", Programs);
 
+    /// <summary>Compact cell text for the day table, e.g. "5/6" or "6/6 +1 F2" when parts on the wrong fixture were left out.</summary>
+    public string CompactText => WrongFixtureParts > 0 || FixtureMixed
+        ? $"{CountText}  +{(WrongFixtureParts > 0 ? WrongFixtureParts : Fixtures.Count - 1)} {string.Join("/", WrongFixtureParts > 0 ? WrongFixtures : Fixtures.Skip(1))}"
+        : CountText;
+
+    public string CompactTooltip => WrongFixtureParts > 0
+        ? $"{Measured} of {Required} machines sampled. {WrongFixtureParts} part(s) on {string.Join("/", WrongFixtures)} not counted (wrong fixture for this day)."
+        : FixtureMixed ? $"{Measured} of {Required} machines sampled. Mixed fixtures: {string.Join(" + ", Fixtures)}."
+        : $"{Measured} of {Required} machines sampled.";
+
     public string ExpectedFixtureText => ExpectedFixture is null ? "" : $"Expected fixture: {ExpectedFixture}";
 }
 
@@ -120,6 +130,19 @@ public sealed class DaySummary
 {
     public DateOnly Day { get; init; }
     public string DayName => Day.DayOfWeek.ToString()[..3];
+    public string DateText => $"{DayName} {Day:dd/MM}";
+
+    /// <summary>The fixture due that day (or the fixtures seen, when no schedule is set), e.g. "F1".</summary>
+    public string Fixture
+    {
+        get
+        {
+            var due = Rules.Select(r => r.ExpectedFixture).FirstOrDefault(f => !string.IsNullOrEmpty(f));
+            if (due is not null) return due;
+            var seen = Rules.SelectMany(r => r.Fixtures).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+            return seen.Count == 0 ? "" : string.Join("+", seen);
+        }
+    }
     public IReadOnlyList<RuleDayResult> Rules { get; init; } = Array.Empty<RuleDayResult>();
     public IReadOnlyList<MasterpartDayResult> Masterparts { get; init; } = Array.Empty<MasterpartDayResult>();
     public bool MasterpartConfigured => Masterparts.Count > 0;

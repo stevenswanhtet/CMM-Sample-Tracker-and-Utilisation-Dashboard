@@ -214,13 +214,14 @@
                         <DataGrid x:Name="SamplesGrid">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Production date" Binding="{Binding ProductionDay, StringFormat=ddd dd/MM/yyyy}"/>
+                                <DataGridTextColumn Header="Time run" Binding="{Binding MeasureDate, StringFormat=HH:mm}" FontWeight="SemiBold"/>
+                                <DataGridTextColumn Header="Shift" Binding="{Binding ShiftText}"/>
                                 <DataGridTextColumn Header="Rule" Binding="{Binding Rule}"/>
                                 <DataGridTextColumn Header="Program" Binding="{Binding Program}"/>
                                 <DataGridTextColumn Header="Machine" Binding="{Binding Machine}"/>
                                 <DataGridTextColumn Header="Fixture" Binding="{Binding Fixture}"/>
                                 <DataGridTextColumn Header="DMC serial" Binding="{Binding Serial}"/>
-                                <DataGridTextColumn Header="Measured" Binding="{Binding MeasureDate, StringFormat=dd/MM/yyyy HH:mm}"/>
-                                <DataGridTextColumn Header="Shift" Binding="{Binding ShiftText}"/>
+                                <DataGridTextColumn Header="Run on" Binding="{Binding MeasureDate, StringFormat=dd/MM/yyyy HH:mm}"/>
                                 <DataGridTextColumn Header="MC_DATE value" Binding="{Binding ProductionDateRaw}"/>
                                 <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*"/>
                             </DataGrid.Columns>
@@ -228,21 +229,7 @@
                     </DockPanel>
                 </TabItem>
 
-                <!-- 3. Programs run -->
-                <TabItem Header="  Programs run  ">
-                    <DockPanel Margin="8">
-                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,2,4,8" Margin="0,0,0,8">
-                            <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
-                                <local:BarChart x:Name="ProgramsChart" Horizontal="True"/>
-                            </ScrollViewer>
-                        </Border>
-                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" Style="{StaticResource Label}" TextWrapping="Wrap"
-                                   Text="Parts measured per program per production day (MC_DATE, or the measure date when a part has no MC_DATE). Blank means the program was not run that day. Pick which programs show in Settings › Programs &amp; CMM."/>
-                        <DataGrid x:Name="ProgramsGrid" AutoGenerateColumns="True" AutoGeneratingColumn="ProgramsGrid_AutoGeneratingColumn" FrozenColumnCount="2"/>
-                    </DockPanel>
-                </TabItem>
-
-                <!-- 4. Masterpart -->
+                <!-- 3. Masterpart -->
                 <TabItem Header="  Masterpart  ">
                     <DockPanel Margin="8">
                         <TextBlock x:Name="MasterHelp" DockPanel.Dock="Top" Margin="0,0,0,8" Style="{StaticResource Label}" TextWrapping="Wrap"/>
@@ -282,7 +269,7 @@
                         </DataGrid>
                     </DockPanel>
                 </TabItem>
-                <!-- 5. CMM utilisation -->
+                <!-- 4. CMM utilisation -->
                 <TabItem Header="  CMM utilisation  ">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="8">

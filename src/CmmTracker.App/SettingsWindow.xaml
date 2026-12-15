@@ -270,7 +270,7 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="Programs to show" FontWeight="SemiBold" Margin="0,0,0,4"/>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
-                                   Text="Programs whose name matches the pattern are picked up automatically, so new programs on your CMM appear without changing settings. Only these, any you add below, and the daily-sample and masterpart programs show on Programs run and count for CMM utilisation."/>
+                                   Text="Programs whose name matches the pattern are picked up automatically, so new programs on your CMM appear without changing settings. Only these, any you add below, and the daily-sample and masterpart programs show in the day panel and weekly report, and count for CMM utilisation."/>
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="Program names matching" VerticalAlignment="Center" Margin="0,0,6,0"/>
                             <TextBox x:Name="ShownPattern" Width="120" Margin="0" ToolTip="* matches anything; separate several with ;. Blank turns it off."/>
