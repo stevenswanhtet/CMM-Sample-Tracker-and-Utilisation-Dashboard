@@ -1,0 +1,24 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/CmmTracker.Core.Tests -c Release
+      - name: Publish single exe
+        run: dotnet publish src/CmmTracker.App -c Release -r win-x64 -o publish -p:DebugType=None
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CmmSampleTracker-win-x64
+          path: publish/CmmSampleTracker.exe

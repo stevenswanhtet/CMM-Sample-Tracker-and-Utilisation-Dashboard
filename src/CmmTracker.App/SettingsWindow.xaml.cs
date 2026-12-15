@@ -1,0 +1,245 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Controls;
+using CmmTracker.Core.Data;
+using CmmTracker.Core.Settings;
+
+namespace CmmTracker.App;
+
+public partial class SettingsWindow : Window
+{
+    private readonly AppSettings _settings;
+    private readonly ObservableCollection<SampleRule> _rules;
+    private List<ProgramChoice> _programs = new();
+
+    public AppSettings Result => _settings;
+
+    public SettingsWindow(AppSettings settings)
+    {
+        InitializeComponent();
+        _settings = settings;
+
+        DemoMode.IsChecked = settings.DemoMode;
+        Server.Text = settings.Connection.Server;
+        Database.Text = settings.Connection.Database;
+        UserName.Text = settings.Connection.UserName;
+        Password.Password = settings.Connection.Password;
+        Encrypt.IsChecked = settings.Connection.Encrypt;
+        TrustCert.IsChecked = settings.Connection.TrustServerCertificate;
+
+        FieldDate.Text = settings.TraceFields.ProductionDate;
+        FieldMachine.Text = settings.TraceFields.Machine;
+        FieldFixture.Text = settings.TraceFields.Fixture;
+        FieldSerial.Text = settings.TraceFields.Serial;
+        DateFormat.Text = settings.ProductionDateFormat;
+
+        _rules = new ObservableCollection<SampleRule>(settings.SampleRules);
+        RulesGrid.ItemsSource = _rules;
+
+        _programs = settings.MasterpartPrograms.Select(p => new ProgramChoice(p, true, false, "")).ToList();
+        ApplyProgramFilter();
+
+        DefaultDays.Text = settings.DefaultDays.ToString();
+        AutoRefresh.Text = settings.AutoRefreshMinutes.ToString();
+        NightHour.Text = settings.NightShiftStartHour.ToString();
+        PaddingDays.Text = settings.FetchPaddingDays.ToString();
+        FallBack.IsChecked = settings.FallBackToMeasureDate;
+        SettingsPath.Text = "Settings file: " + AppSettings.ResolvePath();
+    }
+
+    /// <summary>Copies what is on screen into the settings object.</summary>
+    private void Collect()
+    {
+        RulesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        _settings.DemoMode = DemoMode.IsChecked == true;
+        _settings.Connection.Server = Server.Text.Trim();
+        _settings.Connection.Database = Database.Text.Trim();
+        _settings.Connection.UserName = UserName.Text.Trim();
+        _settings.Connection.Password = Password.Password;
+        _settings.Connection.Encrypt = Encrypt.IsChecked == true;
+        _settings.Connection.TrustServerCertificate = TrustCert.IsChecked == true;
+
+        _settings.TraceFields.ProductionDate = FieldDate.Text.Trim();
+        _settings.TraceFields.Machine = FieldMachine.Text.Trim();
+        _settings.TraceFields.Fixture = FieldFixture.Text.Trim();
+        _settings.TraceFields.Serial = FieldSerial.Text.Trim();
+        _settings.ProductionDateFormat = DateFormat.Text.Trim();
+
+        _settings.SampleRules = _rules.Where(r => !string.IsNullOrWhiteSpace(r.Name)).ToList();
+        _settings.MasterpartPrograms = _programs.Where(p => p.IsSelected).Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        _settings.DefaultDays = ParseInt(DefaultDays.Text, _settings.DefaultDays, 1, 366);
+        _settings.AutoRefreshMinutes = ParseInt(AutoRefresh.Text, _settings.AutoRefreshMinutes, 0, 1440);
+        _settings.NightShiftStartHour = ParseInt(NightHour.Text, _settings.NightShiftStartHour, 0, 23);
+        _settings.FetchPaddingDays = ParseInt(PaddingDays.Text, _settings.FetchPaddingDays, 0, 60);
+        _settings.FallBackToMeasureDate = FallBack.IsChecked == true;
+    }
+
+    private static int ParseInt(string text, int fallback, int min, int max) =>
+        int.TryParse(text.Trim(), out var v) ? Math.Clamp(v, min, max) : fallback;
+
+    private IPartDataSource Source()
+    {
+        Collect();
+        return _settings.DemoMode ? new DemoPartDataSource() : new SqlPartDataSource(_settings.Connection);
+    }
+
+    private async void Test_Click(object sender, RoutedEventArgs e)
+    {
+        Collect();
+        if (_settings.DemoMode)
+        {
+            TestResult.Text = "Demo data is on, so no connection is needed. Untick it to test the SQL server.";
+            return;
+        }
+        if (!_settings.Connection.IsConfigured)
+        {
+            TestResult.Text = "Fill in server, database and SQL login first.";
+            return;
+        }
+        TestResult.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
+        TestResult.Text = "Connecting…";
+        try
+        {
+            TestResult.Text = await new SqlPartDataSource(_settings.Connection).TestConnectionAsync();
+            TestResult.Foreground = (System.Windows.Media.Brush)FindResource("OkBrush");
+        }
+        catch (Exception ex)
+        {
+            TestResult.Text = "Failed: " + ex.Message;
+            TestResult.Foreground = (System.Windows.Media.Brush)FindResource("BadBrush");
+        }
+    }
+
+    private async void LoadFields_Click(object sender, RoutedEventArgs e)
+    {
+        FieldsStatus.Text = "Loading…";
+        try
+        {
+            var names = await Source().GetTraceFieldNamesAsync();
+            foreach (var box in new[] { FieldDate, FieldMachine, FieldFixture, FieldSerial })
+            {
+                var text = box.Text;
+                box.ItemsSource = names;
+                box.Text = text;
+            }
+            FieldsStatus.Text = $"{names.Count} trace field names loaded. Open a box to pick one.";
+        }
+        catch (Exception ex)
+        {
+            FieldsStatus.Text = "Failed: " + ex.Message;
+        }
+    }
+
+    private async void LoadPrograms_Click(object sender, RoutedEventArgs e)
+    {
+        ProgramsStatus.Text = "Loading…";
+        try
+        {
+            var programs = await Source().GetProgramsAsync();
+            var ticked = _programs.Where(p => p.IsSelected).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _programs = programs
+                .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new ProgramChoice(g.Key, ticked.Contains(g.Key), g.All(p => p.Archived), g.All(p => p.Archived) ? "(archived)" : ""))
+                .ToList();
+            // Keep ticked programs that are no longer in the database so they are not lost silently.
+            foreach (var missing in ticked.Where(t => !_programs.Any(p => string.Equals(p.Name, t, StringComparison.OrdinalIgnoreCase))))
+                _programs.Add(new ProgramChoice(missing, true, false, "(not found in database)"));
+            _programs = _programs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            ApplyProgramFilter();
+        }
+        catch (Exception ex)
+        {
+            ProgramsStatus.Text = "Failed: " + ex.Message;
+        }
+    }
+
+    private void ProgramSearch_TextChanged(object sender, RoutedEventArgs e) => ApplyProgramFilter();
+
+    private void ProgramTick_Changed(object sender, RoutedEventArgs e) => UpdateProgramStatus();
+
+    private void ApplyProgramFilter()
+    {
+        if (ProgramList is null) return;
+        IEnumerable<ProgramChoice> list = _programs;
+        var text = ProgramSearch?.Text?.Trim();
+        if (!string.IsNullOrEmpty(text)) list = list.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase));
+        if (ShowArchived?.IsChecked != true) list = list.Where(p => !p.Archived || p.IsSelected);
+        if (ShowTickedOnly?.IsChecked == true) list = list.Where(p => p.IsSelected);
+        ProgramList.ItemsSource = list.ToList();
+        UpdateProgramStatus();
+    }
+
+    private void UpdateProgramStatus()
+    {
+        var ticked = _programs.Where(p => p.IsSelected).Select(p => p.Name).ToList();
+        ProgramsStatus.Text = ticked.Count == 0
+            ? "No masterpart program ticked."
+            : $"Masterpart: {string.Join(", ", ticked)}";
+    }
+
+    private void AddRule_Click(object sender, RoutedEventArgs e)
+    {
+        var rule = new SampleRule { Name = "New", ProgramPattern = "*", RequiredPerDay = 6 };
+        _rules.Add(rule);
+        RulesGrid.SelectedItem = rule;
+        RulesGrid.ScrollIntoView(rule);
+    }
+
+    private void RemoveRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (RulesGrid.SelectedItem is SampleRule rule) _rules.Remove(rule);
+    }
+
+    private void ResetRules_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, "Replace the rules with the default TMH and CLH rules?", "Reset rules", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+        _rules.Clear();
+        foreach (var r in SampleRule.Defaults()) _rules.Add(r);
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        Collect();
+        if (!_settings.DemoMode && !_settings.Connection.IsConfigured)
+        {
+            MessageBox.Show(this, "Fill in the SQL server, database and login, or tick demo data.", "Settings", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        DialogResult = true;
+    }
+}
+
+public sealed class ProgramChoice : INotifyPropertyChanged
+{
+    private bool _isSelected;
+
+    public ProgramChoice(string name, bool isSelected, bool archived, string note)
+    {
+        Name = name;
+        _isSelected = isSelected;
+        Archived = archived;
+        Note = note;
+    }
+
+    public string Name { get; }
+    public bool Archived { get; }
+    public string Note { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            _isSelected = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

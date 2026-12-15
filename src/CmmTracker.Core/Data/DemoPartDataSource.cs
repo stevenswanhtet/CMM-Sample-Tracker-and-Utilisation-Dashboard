@@ -1,0 +1,91 @@
+using CmmTracker.Core.Models;
+
+namespace CmmTracker.Core.Data;
+
+/// <summary>
+/// Made-up data that follows the plant's sampling rules, so the app can be tried without the SQL server.
+/// Every day: 6 TMH samples on TMH OP30 (one per OP30 machine) and 6 CLH samples on CLH OP20 (one per OP20 machine),
+/// last-op fixture alternating F1/F2 by day, plus OP10/OP20 runs and a daily masterpart run.
+/// A few days have a missing sample, a mixed fixture or no masterpart so the flags show up.
+/// </summary>
+public sealed class DemoPartDataSource : IPartDataSource
+{
+    public const string TmhOp10 = "TMH OP10";
+    public const string TmhOp20 = "TMH OP20";
+    public const string TmhOp30 = "TMH OP30";
+    public const string ClhOp10 = "CLH OP10";
+    public const string ClhOp20 = "CLH OP20";
+    public const string Masterpart = "TMH OP30 MASTERPART";
+    public const string ClhMasterpart = "CLH OP20 MASTERPART";
+
+    public string Description => "Demo data";
+
+    public Task<IReadOnlyList<ProgramInfo>> GetProgramsAsync(CancellationToken ct = default)
+    {
+        var names = new[] { ClhMasterpart, ClhOp10, ClhOp20, Masterpart, TmhOp10, TmhOp20, TmhOp30 };
+        IReadOnlyList<ProgramInfo> list = names.Select((n, i) => new ProgramInfo(i + 1, n, false)).ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<IReadOnlyList<string>> GetTraceFieldNamesAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<string> list = new[] { "DMC", "FIXTURE", "MACHINE", "MC_DATE", "OPERATOR" };
+        return Task.FromResult(list);
+    }
+
+    public Task<IReadOnlyList<PartRecord>> GetPartsAsync(DateTime fromInclusive, DateTime toExclusive, IEnumerable<string> traceFields, CancellationToken ct = default)
+    {
+        var parts = new List<PartRecord>();
+        var id = 1;
+        var now = DateTime.Now;
+        for (var day = fromInclusive.Date; day < toExclusive; day = day.AddDays(1))
+        {
+            var rnd = new Random(day.DayOfYear * 7919 + day.Year);
+            var dayIndex = (int)(day - new DateTime(2024, 1, 1)).TotalDays;
+            var fixture = dayIndex % 2 == 0 ? "F1" : "F2";
+
+            void Add(string program, string machine, string fix, DateTime measured, string? mcDate)
+            {
+                if (measured > now) return;
+                var p = new PartRecord { PartId = id++, QccFileId = program.GetHashCode() & 0xffff, Program = program, MeasureDate = measured };
+                if (mcDate is not null) p.Trace["MC_DATE"] = new TraceValue(mcDate);
+                p.Trace["MACHINE"] = new TraceValue(machine);
+                p.Trace["FIXTURE"] = new TraceValue(fix);
+                p.Trace["DMC"] = new TraceValue($"{program[..3]}{day:yyMMdd}{rnd.Next(10000, 99999)}");
+                parts.Add(p);
+            }
+
+            var mc = day.ToString("dd/MM/yyyy");
+            var missingDay = rnd.NextDouble() < 0.12;
+            var mixedDay = rnd.NextDouble() < 0.1;
+
+            foreach (var (program, prefix, upstream) in new[] { (TmhOp30, "OP30", new[] { TmhOp10, TmhOp20 }), (ClhOp20, "OP20", new[] { ClhOp10 }) })
+            {
+                var skip = missingDay ? rnd.Next(1, 7) : -1;
+                for (var m = 1; m <= 6; m++)
+                {
+                    if (m == skip) continue;
+                    // Most samples on day shift, some run past midnight (night shift).
+                    var hour = rnd.NextDouble() < 0.25 ? 22 + rnd.Next(0, 5) : 7 + rnd.Next(0, 12);
+                    var measured = day.AddHours(hour).AddMinutes(rnd.Next(0, 60));
+                    var fix = mixedDay && m == 6 ? (fixture == "F1" ? "F2" : "F1") : fixture;
+                    Add(program, $"{prefix}-{m}", fix, measured, mc);
+                }
+                foreach (var up in upstream)
+                {
+                    var runs = rnd.Next(0, 4);
+                    for (var r = 0; r < runs; r++)
+                    {
+                        var op = up.EndsWith("OP10") ? "OP10" : "OP20";
+                        Add(up, $"{op}-{rnd.Next(1, 7)}", rnd.Next(2) == 0 ? "F1" : "F2", day.AddHours(6 + rnd.Next(0, 14)).AddMinutes(rnd.Next(60)), mc);
+                    }
+                }
+            }
+
+            if (rnd.NextDouble() > 0.1) Add(Masterpart, "CMM", "", day.AddHours(6).AddMinutes(rnd.Next(0, 30)), null);
+            if (rnd.NextDouble() > 0.1) Add(ClhMasterpart, "CMM", "", day.AddHours(6).AddMinutes(30 + rnd.Next(0, 30)), null);
+        }
+        IReadOnlyList<PartRecord> result = parts;
+        return Task.FromResult(result);
+    }
+}

@@ -1,0 +1,60 @@
+# CMM Sample Tracker
+
+A Windows desktop dashboard that reads QC-Calc's SQL Server database and shows, for each production day:
+
+- **Daily samples**: whether the required last-op samples were measured (by default 6 TMH from the OP30 machines and 6 CLH from the OP20 machines), which machines are missing, and any extra samples.
+- **Fixture check**: a flag when one day's last-op samples come from more than one fixture (F1 and F2 mixed).
+- **Masterpart**: whether each masterpart program you pick was run that day, how many times and when.
+- **Programs run**: parts measured per QC-Calc program per day.
+- **Night shift**: samples measured after midnight of their production date (or after a set hour).
+
+Days are grouped by the `MC_DATE` trace field. Parts with no `MC_DATE` (such as masterpart runs) use their measure date.
+
+## Getting the app
+
+Download `CmmSampleTracker.exe` from the latest **Build** run on the Actions tab (artifact `CmmSampleTracker-win-x64`), or build it yourself:
+
+```
+dotnet publish src/CmmTracker.App -c Release -r win-x64 -o publish
+```
+
+It is one self-contained exe: nothing else needs installing. It opens with demo data so you can look around before connecting.
+
+## First-time setup (Settings)
+
+1. **Connection**: untick *Use demo data*, enter the SQL Server, database, SQL login and password, then press *Test connection*. The password is stored encrypted for your Windows user. Use a login with read-only access; the app only runs `SELECT` queries (with `NOLOCK`, so it never blocks QC-Calc).
+2. **Trace fields**: press *Load names from database* and pick the trace fields for production date (`MC_DATE`), machine, fixture and DMC serial.
+3. **Daily samples**: one row per requirement. *Program pattern* picks the last-op QC-Calc file by name (`*TMH*OP30*`, wildcards allowed, `;` between several). *Machines* lists the expected machine names (`OP30-1, OP30-2, …`) so missing machines are named; leave it blank to just count one sample per different machine.
+4. **Masterpart**: press *Load programs* and tick the masterpart program(s).
+5. **General**: days shown on open, auto refresh interval, night-shift hour, and how many extra days of parts to fetch around the range.
+
+Settings are saved to `%AppData%\CmmSampleTracker\settings.json`. Put a `settings.json` next to the exe to use that one instead (handy for sharing one setup across PCs; the password then has to be entered on each PC).
+
+## Day status
+
+| Status | Meaning |
+| --- | --- |
+| OK | Every rule has its required samples, every masterpart program ran, one fixture per rule |
+| Check | Samples and masterpart complete, but fixtures were mixed |
+| Missing | A sample or a masterpart run is missing |
+| In progress | Today, not complete yet |
+
+## Export
+
+*Export…* writes three CSV files that open in Excel: the daily summary, every sample, and programs run per day.
+
+## How the data is read
+
+```
+part (measure_date, deleted_flag)
+  -> qcc_file (qcc_file_desc = program name)
+  -> part_factor -> factor (factor_desc = trace field name)
+```
+
+Parts are fetched by `measure_date` for the chosen range plus padding days, then grouped by `MC_DATE`.
+
+## Project layout
+
+- `src/CmmTracker.Core`: data access, settings, and the daily analysis (no UI, unit tested)
+- `src/CmmTracker.App`: the WPF app
+- `tests/CmmTracker.Core.Tests`: tests for the sampling rules

@@ -1,0 +1,229 @@
+using CmmTracker.Core.Models;
+using CmmTracker.Core.Settings;
+
+namespace CmmTracker.Core.Analysis;
+
+/// <summary>
+/// Turns raw QC-Calc parts into per-day results: which programs ran, whether the masterpart ran,
+/// and whether the required daily samples were measured.
+/// </summary>
+public static class DailyAnalyzer
+{
+    private sealed record Classified(PartRecord Part, DateOnly Day, bool IsMasterpart, SampleRule? Rule);
+
+    public static AnalysisResult Analyze(IEnumerable<PartRecord> parts, AppSettings settings, DateOnly from, DateOnly to, DateOnly today)
+    {
+        if (to < from) (from, to) = (to, from);
+        var fields = settings.TraceFields;
+        var rules = settings.SampleRules.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.Name)).ToList();
+        var masterSet = new HashSet<string>(settings.MasterpartPrograms.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()),
+            StringComparer.OrdinalIgnoreCase);
+
+        var classified = new List<Classified>();
+        var noDate = 0;
+        foreach (var part in parts)
+        {
+            var day = ProductionDateParser.Parse(part.GetTrace(fields.ProductionDate), settings.ProductionDateFormat);
+            if (day is null && settings.FallBackToMeasureDate && part.MeasureDate is { } md)
+                day = DateOnly.FromDateTime(md);
+            if (day is null)
+            {
+                noDate++;
+                continue;
+            }
+            if (day < from || day > to) continue;
+
+            var isMaster = masterSet.Contains(part.Program.Trim());
+            var rule = isMaster ? null : rules.FirstOrDefault(r => ProgramMatcher.Matches(part.Program, r.ProgramPattern));
+            classified.Add(new Classified(part, day.Value, isMaster, rule));
+        }
+
+        // Programs run per day.
+        var programCounts = classified
+            .GroupBy(c => (Program: c.Part.Program, c.Day))
+            .Select(g => new ProgramDayCount(g.Key.Program, g.Key.Day, g.Count(), g.First().IsMasterpart, g.First().Rule?.Name))
+            .OrderBy(p => p.Program, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Day)
+            .ToList();
+
+        // Daily sample rows.
+        var samples = new List<SampleRow>();
+        foreach (var group in classified.Where(c => c.Rule is not null).GroupBy(c => (c.Day, Rule: c.Rule!)))
+        {
+            var expected = group.Key.Rule.MachineList;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in group.OrderBy(c => c.Part.MeasureDate ?? DateTime.MaxValue).ThenBy(c => c.Part.PartId))
+            {
+                var machine = c.Part.GetTraceText(fields.Machine) ?? "";
+                var dup = machine.Length > 0 && !seen.Add(machine);
+                samples.Add(new SampleRow
+                {
+                    ProductionDay = c.Day,
+                    Rule = group.Key.Rule.Name,
+                    Program = c.Part.Program,
+                    Machine = machine,
+                    Fixture = c.Part.GetTraceText(fields.Fixture) ?? "",
+                    Serial = c.Part.GetTraceText(fields.Serial) ?? "",
+                    MeasureDate = c.Part.MeasureDate,
+                    ProductionDateRaw = c.Part.GetTraceText(fields.ProductionDate) ?? "",
+                    NightShift = IsNightShift(c.Part.MeasureDate, c.Day, settings.NightShiftStartHour),
+                    ExpectedMachine = expected.Count == 0 || expected.Contains(machine, StringComparer.OrdinalIgnoreCase),
+                    Duplicate = dup,
+                    PartId = c.Part.PartId,
+                });
+            }
+        }
+        samples = samples.OrderBy(s => s.ProductionDay).ThenBy(s => s.Rule).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate).ToList();
+
+        var samplesByDayRule = samples.ToLookup(s => (s.ProductionDay, s.Rule));
+        var partsByDay = classified.ToLookup(c => c.Day);
+
+        var days = new List<DaySummary>();
+        var allMasterparts = new List<MasterpartDayResult>();
+        var lastDay = to > today ? today : to;
+        for (var day = from; day <= lastDay; day = day.AddDays(1))
+        {
+            var ruleResults = rules.Select(r => EvaluateRule(r, samplesByDayRule[(day, r.Name)].ToList())).ToList();
+
+            var dayParts = partsByDay[day].ToList();
+            var masterparts = masterSet.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(program =>
+            {
+                var runs = dayParts.Where(c => string.Equals(c.Part.Program.Trim(), program, StringComparison.OrdinalIgnoreCase)).ToList();
+                return new MasterpartDayResult
+                {
+                    Day = day,
+                    Program = program,
+                    Runs = runs.Count,
+                    FirstRun = runs.Min(r => r.Part.MeasureDate),
+                    LastRun = runs.Max(r => r.Part.MeasureDate),
+                };
+            }).ToList();
+            allMasterparts.AddRange(masterparts);
+
+            var summary = new DaySummary
+            {
+                Day = day,
+                Rules = ruleResults,
+                Masterparts = masterparts,
+                ProgramsRun = dayParts.Select(c => c.Part.Program).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                PartsMeasured = dayParts.Count,
+                Status = GetStatus(ruleResults, masterparts, day, today),
+            };
+            days.Add(summary);
+        }
+        days.Reverse(); // newest first
+
+        return new AnalysisResult
+        {
+            From = from,
+            To = to,
+            Days = days,
+            Samples = samples,
+            ProgramCounts = programCounts,
+            Masterparts = allMasterparts.OrderByDescending(m => m.Day).ThenBy(m => m.Program).ToList(),
+            RuleNames = rules.Select(r => r.Name).ToList(),
+            Programs = programCounts.Select(p => p.Program).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
+            PartsWithoutProductionDate = noDate,
+        };
+    }
+
+    public static bool IsNightShift(DateTime? measured, DateOnly productionDay, int nightShiftStartHour)
+    {
+        if (measured is not { } m) return false;
+        if (DateOnly.FromDateTime(m) > productionDay) return true; // ran past midnight
+        return nightShiftStartHour is > 0 and < 24 && m.Hour >= nightShiftStartHour;
+    }
+
+    private static RuleDayResult EvaluateRule(SampleRule rule, List<SampleRow> samples)
+    {
+        var expected = rule.MachineList;
+        int measured;
+        IReadOnlyList<string> missing;
+        var required = rule.RequiredPerDay > 0 ? rule.RequiredPerDay : expected.Count;
+
+        if (expected.Count > 0)
+        {
+            var covered = samples.Where(s => s.ExpectedMachine).Select(s => s.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            measured = covered.Count;
+            missing = expected.Where(m => !covered.Contains(m)).ToList();
+        }
+        else
+        {
+            // No machine list: one sample per distinct machine; parts with no machine value count one each.
+            measured = samples.Where(s => s.Machine.Length > 0).Select(s => s.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                       + samples.Count(s => s.Machine.Length == 0);
+            missing = Array.Empty<string>();
+        }
+
+        var byMachine = samples.Where(s => s.Machine.Length > 0).GroupBy(s => s.Machine, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var machineNames = expected.Count > 0 ? expected : byMachine.Keys.OrderBy(m => m, NaturalComparer.Instance).ToList();
+        var checks = machineNames.Select(m => byMachine.TryGetValue(m, out var list)
+            ? new MachineCheck(m, true, list.Count, string.Join("+", list.Select(x => x.Fixture).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)))
+            : new MachineCheck(m, false, 0, "")).ToList();
+        if (expected.Count > 0)
+        {
+            // Machines sampled that are not in the rule's list still show, so a typo in the list is easy to spot.
+            checks.AddRange(byMachine.Keys.Where(m => !expected.Contains(m, StringComparer.OrdinalIgnoreCase)).OrderBy(m => m, NaturalComparer.Instance)
+                .Select(m => new MachineCheck(m + " (not in list)", true, byMachine[m].Count, "")));
+        }
+
+        return new RuleDayResult
+        {
+            MachineChecks = checks,
+            Rule = rule.Name,
+            Required = required,
+            Measured = measured,
+            TotalParts = samples.Count,
+            MissingMachines = missing,
+            Fixtures = samples.Select(s => s.Fixture).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(f => f, NaturalComparer.Instance).ToList(),
+            FixtureCheck = rule.CheckFixture,
+            Samples = samples,
+        };
+    }
+
+    private static DayStatus GetStatus(List<RuleDayResult> rules, List<MasterpartDayResult> masterparts, DateOnly day, DateOnly today)
+    {
+        if (rules.Count == 0 && masterparts.Count == 0) return DayStatus.NoRequirement;
+        var complete = rules.All(r => r.Met) && masterparts.All(m => m.Ran);
+        var fixtureMixed = rules.Any(r => r.FixtureMixed);
+        if (day >= today && !complete) return DayStatus.InProgress;
+        if (!complete) return DayStatus.Missing;
+        return fixtureMixed ? DayStatus.Warning : DayStatus.Ok;
+    }
+}
+
+/// <summary>Sorts "OP30-2" before "OP30-10".</summary>
+public sealed class NaturalComparer : IComparer<string?>
+{
+    public static readonly NaturalComparer Instance = new();
+
+    public int Compare(string? x, string? y)
+    {
+        if (ReferenceEquals(x, y)) return 0;
+        if (x is null) return -1;
+        if (y is null) return 1;
+        int i = 0, j = 0;
+        while (i < x.Length && j < y.Length)
+        {
+            if (char.IsDigit(x[i]) && char.IsDigit(y[j]))
+            {
+                int si = i, sj = j;
+                while (i < x.Length && char.IsDigit(x[i])) i++;
+                while (j < y.Length && char.IsDigit(y[j])) j++;
+                var a = x[si..i].TrimStart('0');
+                var b = y[sj..j].TrimStart('0');
+                var c = a.Length != b.Length ? a.Length.CompareTo(b.Length) : string.CompareOrdinal(a, b);
+                if (c != 0) return c;
+            }
+            else
+            {
+                var c = char.ToUpperInvariant(x[i]).CompareTo(char.ToUpperInvariant(y[j]));
+                if (c != 0) return c;
+                i++;
+                j++;
+            }
+        }
+        return (x.Length - i).CompareTo(y.Length - j);
+    }
+}
