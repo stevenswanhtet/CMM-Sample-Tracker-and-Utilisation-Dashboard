@@ -15,7 +15,7 @@ public sealed class DemoPartDataSource : IPartDataSource
     public const string TmhOp30 = "TMH OP30";
     public const string ClhOp10 = "CLH OP10";
     public const string ClhOp20 = "CLH OP20";
-    public const string Masterpart = "MASTERPART";
+    public const string Masterpart = "TMH OP30 MASTERPART";
 
     public string Description => "Demo data";
 

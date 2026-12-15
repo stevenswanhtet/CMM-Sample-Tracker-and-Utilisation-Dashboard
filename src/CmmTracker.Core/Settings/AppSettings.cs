@@ -68,7 +68,10 @@ public sealed class AppSettings
     {
         path ??= ResolvePath();
         if (!File.Exists(path)) return CreateFirstRun();
-        return FromJson(File.ReadAllText(path));
+        var settings = FromJson(File.ReadAllText(path));
+        // There is one masterpart program; older settings files could hold more.
+        if (settings.MasterpartPrograms.Count > 1) settings.MasterpartPrograms = settings.MasterpartPrograms.Take(1).ToList();
+        return settings;
     }
 
     public void Save(string? path = null)
