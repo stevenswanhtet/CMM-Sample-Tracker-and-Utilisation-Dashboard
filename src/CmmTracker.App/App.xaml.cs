@@ -8,6 +8,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         DispatcherUnhandledException += OnUnhandled;
+        // WPF formats dates as US English unless told otherwise; use the PC's regional format (e.g. 15/12/2026).
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentCulture.IetfLanguageTag)));
         base.OnStartup(e);
         if (e.Args.Length >= 2 && e.Args[0].Equals("--screenshots", StringComparison.OrdinalIgnoreCase))
         {

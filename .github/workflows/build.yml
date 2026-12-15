@@ -27,6 +27,8 @@ jobs:
       - name: Screenshots (demo data)
         shell: pwsh
         run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          Set-Culture en-GB
           $p = Start-Process -FilePath publish/CmmSampleTracker.exe -ArgumentList '--screenshots', "$PWD/screenshots" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Screenshot run timed out" }
           if ($p.ExitCode -ne 0) { throw "Screenshot run failed with exit code $($p.ExitCode)" }

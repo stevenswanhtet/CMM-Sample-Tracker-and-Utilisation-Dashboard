@@ -13,7 +13,8 @@
                     <TextBlock Text="CMM Sample Tracker" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
                     <TextBlock x:Name="SourceText" Foreground="#C9D6E8" FontSize="12" Text="-"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <!-- Wraps onto a second line on narrow windows instead of covering the title. -->
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">
                     <TextBlock Text="From" Foreground="White" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <DatePicker x:Name="FromPicker" Width="125" SelectedDateFormat="Short"/>
                     <TextBlock Text="To" Foreground="White" VerticalAlignment="Center" Margin="10,0,6,0"/>
@@ -25,7 +26,7 @@
                     <Button Content="Export…" Click="Export_Click"/>
                     <Button Content="Weekly report…" Click="WeeklyReport_Click"/>
                     <Button Content="Settings" Click="Settings_Click"/>
-                </StackPanel>
+                </WrapPanel>
             </DockPanel>
         </Border>
 

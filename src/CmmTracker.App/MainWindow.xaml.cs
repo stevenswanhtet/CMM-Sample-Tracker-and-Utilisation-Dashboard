@@ -166,8 +166,9 @@ public partial class MainWindow : Window
     public async Task CaptureScreenshotsAsync(string folder)
     {
         while (_result is null || _loading) await Task.Delay(200);
-        // Yesterday is a finished day, so its card shows a complete picture.
-        if (_result.Days.Count > 1) SelectDay(_result.Days[^2]);
+        // Yesterday is a finished day, so its card shows a complete picture (Days is newest first).
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (_result.Days.FirstOrDefault(d => d.Day < today) is { } yesterday) SelectDay(yesterday);
         var names = new[] { "1 Daily overview", "2 Samples", "3 Programs run", "4 Masterpart", "5 CMM utilisation" };
         for (var i = 0; i < Tabs.Items.Count && i < names.Length; i++)
         {
