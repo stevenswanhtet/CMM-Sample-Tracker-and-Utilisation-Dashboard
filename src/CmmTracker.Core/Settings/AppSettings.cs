@@ -123,6 +123,9 @@ public sealed class AppSettings
         return Path.Combine(dir, "settings.json");
     }
 
+    /// <summary>Hash of the password needed to open Settings (see <see cref="SettingsLock"/>). Blank uses the default.</summary>
+    public string SettingsPasswordHash { get; set; } = SettingsLock.DefaultHash;
+
     /// <summary>Bumped when defaults change in a way saved settings should pick up.</summary>
     public int SettingsVersion { get; set; } = CurrentVersion;
 

@@ -556,6 +556,9 @@ public partial class MainWindow : Window
 
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
+        var unlock = new PasswordWindow("Settings", "Enter the settings password.", false,
+            pw => SettingsLock.Verify(pw, _settings.SettingsPasswordHash) ? null : "Wrong password.") { Owner = this };
+        if (unlock.ShowDialog() != true) return;
         var window = new SettingsWindow(_settings.Clone()) { Owner = this };
         if (window.ShowDialog() != true) return;
         _settings = window.Result;

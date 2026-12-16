@@ -99,6 +99,15 @@ public partial class SettingsWindow : Window
         }
     }
 
+
+    private void ChangePassword_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new PasswordWindow("Change settings password", "New settings password (at least 6 characters).", true,
+            pw => pw.Length < 6 ? "Use at least 6 characters." : null) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _settings.SettingsPasswordHash = SettingsLock.Hash(dialog.Password);
+        PasswordNote.Text = "New password set. Press Save to keep it.";
+    }
     private void Collect()
     {
         RulesGrid.CommitEdit(DataGridEditingUnit.Row, true);

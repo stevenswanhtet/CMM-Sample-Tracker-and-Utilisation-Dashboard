@@ -401,6 +401,18 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void SettingsLock_VerifiesOnlyTheRightPassword()
+    {
+        Assert.Equal(32, Convert.FromBase64String(SettingsLock.DefaultHash).Length);
+        Assert.False(SettingsLock.Verify("wrong", null));
+        var hash = SettingsLock.Hash("Changed123");
+        Assert.True(SettingsLock.Verify("Changed123", hash));
+        Assert.False(SettingsLock.Verify("changed123", hash));
+        Assert.Equal(SettingsLock.DefaultHash, new AppSettings().SettingsPasswordHash);
+        Assert.Equal(hash, AppSettings.FromJson(new AppSettings { SettingsPasswordHash = hash }.ToJson()).SettingsPasswordHash);
+    }
+
+    [Fact]
     public void OldSettings_MoveToSevenOClockShifts()
     {
         var json = "{ \"DayShiftStartHour\": 6, \"NightShiftStartHour\": 18, \"MasterpartSlots\": [ { \"Name\": \"Morning\", \"FromHour\": 6, \"ToHour\": 9 }, { \"Name\": \"Night\", \"FromHour\": 18, \"ToHour\": 6 } ] }";
