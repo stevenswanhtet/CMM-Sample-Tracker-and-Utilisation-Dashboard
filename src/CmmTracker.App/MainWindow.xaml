@@ -204,6 +204,12 @@
                             <TextBox x:Name="SampleSearch" Width="160" TextChanged="SampleFilter_Changed"/>
                             <CheckBox x:Name="SampleNightOnly" Content="Night shift only" VerticalAlignment="Center" Margin="14,0,0,0" Checked="SampleFilter_Changed" Unchecked="SampleFilter_Changed"/>
                             <CheckBox x:Name="SampleIssuesOnly" Content="Issues only" VerticalAlignment="Center" Margin="14,0,0,0" Checked="SampleFilter_Changed" Unchecked="SampleFilter_Changed"/>
+                            <TextBlock Text="Sort" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                            <ComboBox x:Name="SampleSort" Width="150" SelectedIndex="0" SelectionChanged="SampleFilter_Changed">
+                                <ComboBoxItem Content="By day and machine"/>
+                                <ComboBoxItem Content="Newest run first"/>
+                                <ComboBoxItem Content="Oldest run first"/>
+                            </ComboBox>
                             <Button Content="Programs…" Click="SamplePrograms_Click" Margin="14,0,4,0" ToolTip="Pick which programs' parts are listed"/>
                             <Button Content="Columns…" Click="SampleColumns_Click" ToolTip="Add or remove trace field columns"/>
                             <TextBlock x:Name="SampleCount" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{StaticResource MutedBrush}"/>

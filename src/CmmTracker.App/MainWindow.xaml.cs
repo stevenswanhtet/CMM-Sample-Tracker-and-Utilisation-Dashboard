@@ -452,7 +452,12 @@ public partial class MainWindow : Window
         var picked = _settings.SamplesTabPrograms.Where(p => !string.IsNullOrWhiteSpace(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         IEnumerable<SampleRow> rows = _result.Samples.Concat(_result.WrongFixtureSamples);
         if (picked.Count > 0) rows = rows.Concat(_result.OtherPartRows).Where(s => picked.Contains(s.Program));
-        rows = rows.OrderByDescending(s => s.ProductionDay).ThenBy(s => s.OtherProgram ? 1 : 0).ThenBy(s => s.Rule).ThenBy(s => s.Program).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate);
+        rows = SampleSort?.SelectedIndex switch
+        {
+            1 => rows.OrderByDescending(s => s.MeasureDate ?? DateTime.MinValue),
+            2 => rows.OrderBy(s => s.MeasureDate ?? DateTime.MaxValue),
+            _ => rows.OrderByDescending(s => s.ProductionDay).ThenBy(s => s.OtherProgram ? 1 : 0).ThenBy(s => s.Rule).ThenBy(s => s.Program).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate),
+        };
         if (SampleRuleFilter.SelectedItem is string rule && rule != "All") rows = rows.Where(s => s.Rule == rule);
         var text = SampleSearch.Text?.Trim();
         if (!string.IsNullOrEmpty(text))
