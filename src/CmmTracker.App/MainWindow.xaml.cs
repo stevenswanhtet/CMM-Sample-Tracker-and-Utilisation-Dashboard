@@ -331,7 +331,6 @@ public partial class MainWindow : Window
         DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Other parts", Binding = new Binding(nameof(DaySummary.OtherParts)) });
 
         var statusStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
-        statusStyle.Setters.Add(new Setter(BackgroundProperty, new Binding(nameof(DaySummary.Status)) { Converter = (IValueConverter)FindResource("StatusBack") }));
         statusStyle.Setters.Add(new Setter(ForegroundProperty, new Binding(nameof(DaySummary.Status)) { Converter = (IValueConverter)FindResource("StatusFore") }));
         statusStyle.Setters.Add(new Setter(FontWeightProperty, FontWeights.SemiBold));
         statusStyle.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(DaySummary.Issues))));
