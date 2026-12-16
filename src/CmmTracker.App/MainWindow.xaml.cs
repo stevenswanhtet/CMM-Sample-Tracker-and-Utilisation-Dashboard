@@ -148,7 +148,7 @@ public partial class MainWindow : Window
 
         BuildSampleExtraColumns(r);
         SampleRuleFilter.SelectionChanged -= SampleFilter_Changed;
-        SampleRuleFilter.ItemsSource = new[] { "All" }.Concat(r.RuleNames).ToList();
+        SampleRuleFilter.ItemsSource = new[] { "All" }.Concat(r.RuleNames).Concat(new[] { "Masterpart", "Other" }).ToList();
         SampleRuleFilter.SelectedIndex = 0;
         SampleRuleFilter.SelectionChanged += SampleFilter_Changed;
         ApplySampleFilter();
@@ -449,16 +449,68 @@ public partial class MainWindow : Window
     private void ApplySampleFilter()
     {
         if (_result is null || SamplesGrid is null) return;
-        IEnumerable<SampleRow> rows = _result.Samples.OrderByDescending(s => s.ProductionDay).ThenBy(s => s.Rule).ThenBy(s => s.Machine, NaturalComparer.Instance);
+        var picked = _settings.SamplesTabPrograms.Where(p => !string.IsNullOrWhiteSpace(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IEnumerable<SampleRow> rows = _result.Samples.Concat(_result.WrongFixtureSamples);
+        if (picked.Count > 0) rows = rows.Concat(_result.OtherPartRows).Where(s => picked.Contains(s.Program));
+        rows = rows.OrderByDescending(s => s.ProductionDay).ThenBy(s => s.OtherProgram ? 1 : 0).ThenBy(s => s.Rule).ThenBy(s => s.Program).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate);
         if (SampleRuleFilter.SelectedItem is string rule && rule != "All") rows = rows.Where(s => s.Rule == rule);
         var text = SampleSearch.Text?.Trim();
         if (!string.IsNullOrEmpty(text))
-            rows = rows.Where(s => s.Machine.Contains(text, StringComparison.OrdinalIgnoreCase) || s.Serial.Contains(text, StringComparison.OrdinalIgnoreCase));
+            rows = rows.Where(s => s.MachineFixture.Contains(text, StringComparison.OrdinalIgnoreCase) || s.Serial.Contains(text, StringComparison.OrdinalIgnoreCase));
         if (SampleNightOnly.IsChecked == true) rows = rows.Where(s => s.NightShift);
-        if (SampleIssuesOnly.IsChecked == true) rows = rows.Where(s => s.Duplicate || !s.ExpectedMachine);
+        if (SampleIssuesOnly.IsChecked == true) rows = rows.Where(s => s.Duplicate || !s.ExpectedMachine || s.WrongFixture);
         var list = rows.ToList();
         SamplesGrid.ItemsSource = list;
-        SampleCount.Text = $"{list.Count} sample(s)";
+        SampleCount.Text = $"{list.Count} part(s)" + (picked.Count > 0 ? $" from {picked.Count} program(s)" : " from the daily-sample programs");
+    }
+
+    private async void SamplePrograms_Click(object sender, RoutedEventArgs e)
+    {
+        if (_result is null) return;
+        var rulePrograms = _result.Samples.Concat(_result.WrongFixtureSamples).Select(s => s.Program);
+        var current = _settings.SamplesTabPrograms.Count > 0 ? _settings.SamplesTabPrograms : rulePrograms.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var picker = new PickListWindow("Programs on the Samples tab",
+            "Tick the programs whose parts you want listed. Untick everything to go back to the daily-sample programs only.",
+            _result.Programs, current) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        _settings.SamplesTabPrograms = picker.Selected;
+        SaveViewSettings();
+        ApplySampleFilter();
+        await Task.CompletedTask;
+    }
+
+    private async void SampleColumns_Click(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<string> fields;
+        try
+        {
+            fields = await CreateSource().GetTraceFieldNamesAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not read the trace fields: " + ex.Message, "Columns", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var picker = new PickListWindow("Trace field columns",
+            "Tick the trace fields to show as columns on the Samples tab. They are also added to exports and CSV files.",
+            fields, _settings.TraceFields.ExtraClean) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        _settings.TraceFields.Extra = picker.Selected;
+        SaveViewSettings();
+        await RefreshAsync();
+    }
+
+    /// <summary>Saves choices made on the dashboard itself (not behind the settings password).</summary>
+    private void SaveViewSettings()
+    {
+        try
+        {
+            if (!Screenshots.IsRunning) _settings.Save();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Settings could not be saved: " + ex.Message, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();

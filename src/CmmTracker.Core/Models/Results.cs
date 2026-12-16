@@ -25,6 +25,15 @@ public sealed class SampleRow
     public bool Duplicate { get; init; }
     public int PartId { get; init; }
 
+    /// <summary>Measured on the wrong fixture for its MC_DATE, so not counted as a sample.</summary>
+    public bool WrongFixture { get; init; }
+
+    /// <summary>Not a daily sample: a masterpart run or another program's part (listed on the Samples tab when picked).</summary>
+    public bool OtherProgram { get; init; }
+
+    /// <summary>Machine and fixture together, e.g. "30.1 F1".</summary>
+    public string MachineFixture => $"{Machine} {Fixture}".Trim();
+
     /// <summary>Values of the extra trace fields, in the same order as <see cref="AnalysisResult.ExtraFields"/>.</summary>
     public string[] ExtraValues { get; init; } = Array.Empty<string>();
 
@@ -34,6 +43,8 @@ public sealed class SampleRow
         get
         {
             var notes = new List<string>();
+            if (WrongFixture) notes.Add("Wrong fixture for this day, not counted");
+            if (OtherProgram) return "";
             if (!ExpectedMachine) notes.Add("Machine not in rule's list");
             if (Duplicate) notes.Add("Extra sample for this machine");
             return string.Join("; ", notes);
@@ -232,6 +243,9 @@ public sealed class AnalysisResult
 
     /// <summary>Parts on a sample program measured from the wrong fixture for their day (not counted).</summary>
     public IReadOnlyList<SampleRow> WrongFixtureSamples { get; init; } = Array.Empty<SampleRow>();
+
+    /// <summary>Every part of programs that are not daily samples (masterpart and other programs), for the Samples tab.</summary>
+    public IReadOnlyList<SampleRow> OtherPartRows { get; init; } = Array.Empty<SampleRow>();
 
     // Headline numbers, counted over finished days only (today is still in progress).
     public int DaysComplete => Days.Count(d => d.Status == DayStatus.Ok);

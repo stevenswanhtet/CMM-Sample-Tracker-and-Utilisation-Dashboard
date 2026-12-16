@@ -413,6 +413,21 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void OtherProgramsAndWrongFixtureParts_AreListedForTheSamplesTab()
+    {
+        var s = Settings("TMH OP30 MASTER");
+        s.FixtureSchedule = new FixtureSchedule { Enabled = true, ChangePoints = new() { new FixtureChangePoint { Date = Day1, Fixture = "F1" } } };
+        var parts = FullDay(Day1, "F1");
+        parts.Add(Part("TMH OP30", "OP30-1", "F2", Day1.ToDateTime(new TimeOnly(11, 0)), Day1.ToString("dd/MM/yyyy")));
+        parts.Add(Part("GBX OP40", "40.1", "F1", Day1.ToDateTime(new TimeOnly(12, 0)), Day1.ToString("dd/MM/yyyy")));
+        parts.Add(Part("TMH OP30 MASTER", null, null, Day1.ToDateTime(new TimeOnly(7, 30)), null));
+        var r = DailyAnalyzer.Analyze(parts, s, Day1, Day1, Day1.AddDays(5));
+        Assert.Contains(r.WrongFixtureSamples, x => x.WrongFixture && x.Notes.Contains("Wrong fixture"));
+        Assert.Contains(r.OtherPartRows, x => x.Program == "GBX OP40" && x.Rule == "Other" && x.MachineFixture == "40.1 F1");
+        Assert.Contains(r.OtherPartRows, x => x.Program == "TMH OP30 MASTER" && x.Rule == "Masterpart");
+    }
+
+    [Fact]
     public void OldSettings_MoveToSevenOClockShifts()
     {
         var json = "{ \"DayShiftStartHour\": 6, \"NightShiftStartHour\": 18, \"MasterpartSlots\": [ { \"Name\": \"Morning\", \"FromHour\": 6, \"ToHour\": 9 }, { \"Name\": \"Night\", \"FromHour\": 18, \"ToHour\": 6 } ] }";

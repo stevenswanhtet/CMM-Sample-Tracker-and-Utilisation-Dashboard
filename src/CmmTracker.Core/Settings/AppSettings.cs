@@ -123,6 +123,9 @@ public sealed class AppSettings
         return Path.Combine(dir, "settings.json");
     }
 
+    /// <summary>Programs listed on the Samples tab. Empty shows the daily-sample programs only.</summary>
+    public List<string> SamplesTabPrograms { get; set; } = new();
+
     /// <summary>Hash of the password needed to open Settings (see <see cref="SettingsLock"/>). Blank uses the default.</summary>
     public string SettingsPasswordHash { get; set; } = SettingsLock.DefaultHash;
 

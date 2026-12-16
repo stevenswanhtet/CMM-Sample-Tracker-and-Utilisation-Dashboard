@@ -208,7 +208,9 @@
                             <TextBlock Text="Machine / serial contains" VerticalAlignment="Center" Margin="14,0,6,0"/>
                             <TextBox x:Name="SampleSearch" Width="160" TextChanged="SampleFilter_Changed"/>
                             <CheckBox x:Name="SampleNightOnly" Content="Night shift only" VerticalAlignment="Center" Margin="14,0,0,0" Checked="SampleFilter_Changed" Unchecked="SampleFilter_Changed"/>
-                            <CheckBox x:Name="SampleIssuesOnly" Content="Extra / unexpected only" VerticalAlignment="Center" Margin="14,0,0,0" Checked="SampleFilter_Changed" Unchecked="SampleFilter_Changed"/>
+                            <CheckBox x:Name="SampleIssuesOnly" Content="Issues only" VerticalAlignment="Center" Margin="14,0,0,0" Checked="SampleFilter_Changed" Unchecked="SampleFilter_Changed"/>
+                            <Button Content="Programs…" Click="SamplePrograms_Click" Margin="14,0,4,0" ToolTip="Pick which programs' parts are listed"/>
+                            <Button Content="Columns…" Click="SampleColumns_Click" ToolTip="Add or remove trace field columns"/>
                             <TextBlock x:Name="SampleCount" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{StaticResource MutedBrush}"/>
                         </StackPanel>
                         <DataGrid x:Name="SamplesGrid">
@@ -218,8 +220,7 @@
                                 <DataGridTextColumn Header="Shift" Binding="{Binding ShiftText}"/>
                                 <DataGridTextColumn Header="Rule" Binding="{Binding Rule}"/>
                                 <DataGridTextColumn Header="Program" Binding="{Binding Program}"/>
-                                <DataGridTextColumn Header="Machine" Binding="{Binding Machine}"/>
-                                <DataGridTextColumn Header="Fixture" Binding="{Binding Fixture}"/>
+                                <DataGridTextColumn Header="Machine / fixture" Binding="{Binding MachineFixture}"/>
                                 <DataGridTextColumn Header="DMC serial" Binding="{Binding Serial}"/>
                                 <DataGridTextColumn Header="MC_DATE value" Binding="{Binding ProductionDateRaw}"/>
                                 <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*"/>

@@ -125,12 +125,33 @@ public static class DailyAnalyzer
                     NightShift = IsNightShift(c.Part.MeasureDate, c.Day, settings.DayShiftStartHour, settings.NightShiftStartHour),
                     ExpectedMachine = expected.Count == 0 || expected.Contains(machine, StringComparer.OrdinalIgnoreCase),
                     Duplicate = dup,
+                    WrongFixture = wrong,
                     PartId = c.Part.PartId,
                     ExtraValues = extraFields.Select(f => c.Part.GetTraceText(f) ?? "").ToArray(),
                 });
             }
         }
         samples = samples.OrderBy(s => s.ProductionDay).ThenBy(s => s.Rule).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate).ToList();
+
+        var otherRows = classified.Where(c => c.Rule is null).Select(c =>
+        {
+            var (machine, fixture) = fields.ReadMachineAndFixture(c.Part);
+            return new SampleRow
+            {
+                ProductionDay = c.Day,
+                Rule = c.IsMasterpart ? "Masterpart" : "Other",
+                Program = c.Part.Program,
+                Machine = machine,
+                Fixture = fixture,
+                Serial = c.Part.GetTraceText(fields.Serial) ?? "",
+                MeasureDate = c.Part.MeasureDate,
+                ProductionDateRaw = c.Part.GetTraceText(fields.ProductionDate) ?? "",
+                NightShift = IsNightShift(c.Part.MeasureDate, c.Day, settings.DayShiftStartHour, settings.NightShiftStartHour),
+                OtherProgram = true,
+                PartId = c.Part.PartId,
+                ExtraValues = extraFields.Select(f => c.Part.GetTraceText(f) ?? "").ToArray(),
+            };
+        }).ToList();
 
         var samplesByDayRule = samples.ToLookup(s => (s.ProductionDay, s.Rule));
         var wrongByDayRule = wrongFixture.ToLookup(s => (s.ProductionDay, s.Rule));
@@ -193,6 +214,7 @@ public static class DailyAnalyzer
             Programs = programCounts.Select(p => p.Program).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
             PartsWithoutProductionDate = noDate,
             WrongFixtureSamples = wrongFixture,
+            OtherPartRows = otherRows,
         };
     }
 
