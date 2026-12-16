@@ -328,7 +328,7 @@ public partial class MainWindow : Window
             Binding = new Binding(nameof(DaySummary.MasterpartText)),
             CellStyle = MasterpartStyle(),
         });
-        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Parts", Binding = new Binding(nameof(DaySummary.PartsMeasured)) });
+        DaysGrid.Columns.Add(new DataGridTextColumn { Header = "Other parts", Binding = new Binding(nameof(DaySummary.OtherParts)) });
 
         var statusStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
         statusStyle.Setters.Add(new Setter(BackgroundProperty, new Binding(nameof(DaySummary.Status)) { Converter = (IValueConverter)FindResource("StatusBack") }));

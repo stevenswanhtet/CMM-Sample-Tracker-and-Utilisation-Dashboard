@@ -170,6 +170,9 @@ public sealed class DaySummary
 
     /// <summary>Programs run that day other than the daily-sample and masterpart programs.</summary>
     public IReadOnlyList<ProgramDayCount> OtherPrograms { get; init; } = Array.Empty<ProgramDayCount>();
+
+    /// <summary>Parts from other programs only (not daily samples, not masterpart).</summary>
+    public int OtherParts => OtherPrograms.Sum(p => p.Parts);
     public int PartsMeasured { get; init; }
     public int NightShiftSamples => Rules.Sum(r => r.Samples.Count(s => s.NightShift));
     public bool AnyFixtureMixed => Rules.Any(r => r.FixtureMixed);
