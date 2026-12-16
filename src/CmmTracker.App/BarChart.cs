@@ -43,7 +43,7 @@ public sealed class BarChart : Border
     private readonly Canvas _canvas = new() { ClipToBounds = true, Background = Brushes.Transparent };
     private readonly StackPanel _header = new() { Margin = new Thickness(0, 0, 0, 6) };
     private readonly WrapPanel _legend = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 13 };
+    private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 15, FontFamily = new FontFamily("Bahnschrift, Segoe UI") };
     private readonly TextBlock _subtitle = new() { FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
 
     private IReadOnlyList<string> _series = Array.Empty<string>();

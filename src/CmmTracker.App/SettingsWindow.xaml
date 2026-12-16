@@ -31,9 +31,9 @@
             <Button Content="Save" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click"/>
             <Button Content="Cancel" IsCancel="True"/>
         </StackPanel>
-        <TabControl x:Name="SettingsTabs" Background="White">
+        <TabControl x:Name="SettingsTabs">
             <!-- Connection -->
-            <TabItem Header="  Connection  ">
+            <TabItem Header="Connection">
                 <Grid Margin="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="160"/>
@@ -73,7 +73,7 @@
             </TabItem>
 
             <!-- Trace fields -->
-            <TabItem Header="  Trace fields  ">
+            <TabItem Header="Trace fields">
                 <Grid Margin="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="160"/>
@@ -137,7 +137,7 @@
             </TabItem>
 
             <!-- Sampling rules -->
-            <TabItem Header="  Daily samples  ">
+            <TabItem Header="Daily samples">
                 <DockPanel Margin="16">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}">
                         One row per daily sample requirement. Press <Bold>Pick…</Bold> to choose the last-op program(s) from the database.
@@ -214,7 +214,7 @@
             </TabItem>
 
             <!-- Masterpart -->
-            <TabItem Header="  Masterpart  ">
+            <TabItem Header="Masterpart">
                 <DockPanel Margin="16">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
                                Text="Tick the QC-Calc program used for the masterpart. Press Load to list the programs in the database."/>
@@ -261,7 +261,7 @@
             </TabItem>
 
             <!-- Programs shown, shifts and CMM cycle times -->
-            <TabItem Header="  Programs &amp; CMM  ">
+            <TabItem Header="Programs &amp; CMM">
                 <Grid Margin="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -329,7 +329,7 @@
             </TabItem>
 
             <!-- General -->
-            <TabItem Header="  General  ">
+            <TabItem Header="General">
                 <Grid Margin="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="230"/>
