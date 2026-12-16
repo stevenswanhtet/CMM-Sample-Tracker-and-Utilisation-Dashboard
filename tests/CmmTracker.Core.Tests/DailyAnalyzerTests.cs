@@ -207,7 +207,10 @@ public class DailyAnalyzerTests
 
     [Theory]
     [InlineData("30.1 F1", "30.1", "F1")]
-    [InlineData("30.1F2", "30.1F2", "")]
+    [InlineData("30.1F2", "30.1", "F2")]
+    [InlineData("30.6f1", "30.6", "F1")]
+    [InlineData("OP20-3F1", "OP20-3", "F1")]
+    [InlineData("CELLF1", "CELLF1", "")]
     [InlineData("30.1 - f2", "30.1", "F2")]
     [InlineData(" 20.6   F1 ", "20.6", "F1")]
     [InlineData("F1 30.4", "30.4", "F1")]

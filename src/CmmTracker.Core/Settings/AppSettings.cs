@@ -258,7 +258,7 @@ public sealed class TraceFieldSettings
         System.Text.RegularExpressions.Match? last = null;
         try
         {
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(value, $@"(?<![A-Za-z0-9])(?:{pattern})(?![A-Za-z0-9])", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(value, $@"(?<![A-Za-z])(?:{pattern})(?![A-Za-z0-9])", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 last = m;
         }
         catch (ArgumentException)
