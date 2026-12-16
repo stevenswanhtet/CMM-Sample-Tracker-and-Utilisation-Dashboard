@@ -97,7 +97,12 @@ public sealed class RuleDayResult
     public string ExpectedFixtureText => ExpectedFixture is null ? "" : $"Expected fixture: {ExpectedFixture}";
 }
 
-public sealed record MachineCheck(string Machine, bool Measured, int Parts, string Fixture);
+public sealed record MachineCheck(string Machine, bool Measured, int Parts, string Fixture)
+{
+    /// <summary>Machine and fixture on one line, e.g. "30.1 F1".</summary>
+    public string Label => $"{Machine} {Fixture}".Trim();
+    public string PartsText => Parts == 1 ? "1 part" : $"{Parts} parts";
+}
 
 /// <summary>Masterpart runs for one masterpart program on one day.</summary>
 public sealed class MasterpartDayResult

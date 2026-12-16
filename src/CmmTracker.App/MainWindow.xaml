@@ -138,13 +138,8 @@
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
-                                                                <Border CornerRadius="4" Padding="8,4" Margin="0,0,6,6" Background="{Binding Measured, Converter={StaticResource OkBadBack}}">
-                                                                    <StackPanel>
-                                                                        <TextBlock Text="{Binding Machine}" FontWeight="SemiBold" Foreground="{Binding Measured, Converter={StaticResource OkBadFore}}"/>
-                                                                        <TextBlock FontSize="11" Foreground="{StaticResource MutedBrush}">
-                                                                            <Run Text="{Binding Parts, Mode=OneWay}"/><Run Text=" part(s) "/><Run Text="{Binding Fixture, Mode=OneWay}"/>
-                                                                        </TextBlock>
-                                                                    </StackPanel>
+                                                                <Border CornerRadius="4" Padding="8,3" Margin="0,0,6,6" Background="{Binding Measured, Converter={StaticResource OkBadBack}}">
+                                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" ToolTip="{Binding PartsText}" Foreground="{Binding Measured, Converter={StaticResource OkBadFore}}"/>
                                                                 </Border>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>

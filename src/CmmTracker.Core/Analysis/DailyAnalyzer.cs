@@ -266,12 +266,12 @@ public static class DailyAnalyzer
         var machineNames = expected.Count > 0 ? expected : byMachine.Keys.OrderBy(m => m, NaturalComparer.Instance).ToList();
         var checks = machineNames.Select(m => byMachine.TryGetValue(m, out var list)
             ? new MachineCheck(m, true, list.Count, string.Join("+", list.Select(x => x.Fixture).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)))
-            : new MachineCheck(m, false, 0, "")).ToList();
+            : new MachineCheck(m, false, 0, expectedFixture ?? "")).ToList();
         if (expected.Count > 0)
         {
             // Machines sampled that are not in the rule's list still show, so a typo in the list is easy to spot.
             checks.AddRange(byMachine.Keys.Where(m => !expected.Contains(m, StringComparer.OrdinalIgnoreCase)).OrderBy(m => m, NaturalComparer.Instance)
-                .Select(m => new MachineCheck(m + " (not in list)", true, byMachine[m].Count, "")));
+                .Select(m => new MachineCheck(m, true, byMachine[m].Count, string.Join("+", byMachine[m].Select(x => x.Fixture).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)) + " (not in list)")));
         }
 
         return new RuleDayResult
