@@ -370,6 +370,37 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void Rule_CanReadMachineAndFixtureFromItsOwnField()
+    {
+        var s = new AppSettings
+        {
+            ShownProgramPattern = "",
+            FixtureSchedule = new FixtureSchedule { Enabled = false },
+            SampleRules = new() { new SampleRule { Name = "CLH", ProgramPattern = "*CLH*OP20*", MachineField = "OP20", Machines = "20.1, 20.2", RequiredPerDay = 2 } },
+        };
+        Assert.Contains("OP20", s.TraceFieldsToFetch());
+        var parts = new[] { "20.1 F1", "20.2 F1" }.Select(v =>
+        {
+            var p = Part("CLH OP20", null, null, Day1.ToDateTime(new TimeOnly(10, 0)), Day1.ToString("dd/MM/yyyy"));
+            p.Trace["OP20"] = new TraceValue(v);
+            return p;
+        }).ToList();
+        var day = DailyAnalyzer.Analyze(parts, s, Day1, Day1, Day1.AddDays(5)).Days.Single();
+        Assert.Equal("2/2", day.Rules[0].CountText);
+        Assert.Equal("F1", day.Rules[0].Fixtures.Single());
+    }
+
+    [Fact]
+    public void OldSettings_ClutchRulesUseOp20Field()
+    {
+        var json = "{ \"SettingsVersion\": 3, \"SampleRules\": [ { \"Name\": \"TMH\" }, { \"Name\": \"CLH\" }, { \"Name\": \"Short\", \"Programs\": [\"MHEV CLH OP20 SHORT\"] } ] }";
+        var path = Path.Combine(Path.GetTempPath(), $"cmm-old-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, json);
+        var s = AppSettings.Load(path);
+        Assert.Equal(new[] { "", "OP20", "OP20" }, s.SampleRules.Select(r => r.MachineField));
+    }
+
+    [Fact]
     public void OldSettings_MoveToSevenOClockShifts()
     {
         var json = "{ \"DayShiftStartHour\": 6, \"NightShiftStartHour\": 18, \"MasterpartSlots\": [ { \"Name\": \"Morning\", \"FromHour\": 6, \"ToHour\": 9 }, { \"Name\": \"Night\", \"FromHour\": 18, \"ToHour\": 6 } ] }";

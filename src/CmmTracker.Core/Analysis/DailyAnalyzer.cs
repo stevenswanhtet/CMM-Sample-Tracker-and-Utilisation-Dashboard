@@ -109,7 +109,7 @@ public static class DailyAnalyzer
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in group.OrderBy(c => c.Part.MeasureDate ?? DateTime.MaxValue).ThenBy(c => c.Part.PartId))
             {
-                var (machine, fixture) = fields.ReadMachineAndFixture(c.Part);
+                var (machine, fixture) = fields.ReadMachineAndFixture(c.Part, group.Key.Rule.MachineField);
                 var wrong = expectedFixture is not null && fixture.Length > 0 && !string.Equals(fixture, expectedFixture, StringComparison.OrdinalIgnoreCase);
                 var dup = !wrong && machine.Length > 0 && !seen.Add(machine);
                 (wrong ? wrongFixture : samples).Add(new SampleRow

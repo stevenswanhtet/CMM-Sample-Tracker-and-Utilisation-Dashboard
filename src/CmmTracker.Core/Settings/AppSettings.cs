@@ -126,7 +126,7 @@ public sealed class AppSettings
     /// <summary>Bumped when defaults change in a way saved settings should pick up.</summary>
     public int SettingsVersion { get; set; } = CurrentVersion;
 
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     public static AppSettings Load(string? path = null)
     {
@@ -169,8 +169,21 @@ public sealed class AppSettings
                 else if (key == "CLH SHORT" && title is "" or "Clutch short program") rule.Title = "Metz Short";
             }
         }
+        if (SettingsVersion < 4)
+        {
+            // Clutch samples keep machine + fixture in the "OP20" trace field (Swan, 16/12/2026).
+            foreach (var rule in SampleRules.Where(r => string.IsNullOrWhiteSpace(r.MachineField)
+                         && (r.Name.Trim().StartsWith("CLH", StringComparison.OrdinalIgnoreCase)
+                             || r.Programs.Any(p => p.Contains("CLH", StringComparison.OrdinalIgnoreCase)))))
+                rule.MachineField = "OP20";
+        }
         SettingsVersion = CurrentVersion;
     }
+
+    /// <summary>Every trace field to read from QC-Calc: the shared fields plus each rule's own machine field.</summary>
+    public IEnumerable<string> TraceFieldsToFetch() =>
+        TraceFields.All().Concat(SampleRules.Select(r => r.MachineField))
+            .Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim()).Distinct(StringComparer.OrdinalIgnoreCase);
 
     public void Save(string? path = null)
     {
@@ -219,9 +232,12 @@ public sealed class TraceFieldSettings
     public string FixturePattern { get; set; } = @"F\d+";
 
     /// <summary>Reads machine and fixture for a part, splitting the combined field when set.</summary>
-    public (string Machine, string Fixture) ReadMachineAndFixture(Models.PartRecord part)
+    public (string Machine, string Fixture) ReadMachineAndFixture(Models.PartRecord part, string? machineField = null)
     {
-        var machineText = part.GetTraceText(Machine) ?? "";
+        // A rule can use its own field (e.g. clutch samples keep machine + fixture in "OP20"); when that field is
+        // empty on a part, the default machine field is used.
+        var machineText = string.IsNullOrWhiteSpace(machineField) ? null : part.GetTraceText(machineField.Trim());
+        if (string.IsNullOrWhiteSpace(machineText)) machineText = part.GetTraceText(Machine) ?? "";
         if (!MachineAndFixtureCombined)
             return (machineText, part.GetTraceText(Fixture) ?? "");
         return SplitMachineFixture(machineText, FixturePattern);
@@ -292,6 +308,9 @@ public sealed class SampleRule
         (Programs.Any(p => string.Equals(p.Trim(), program.Trim(), StringComparison.OrdinalIgnoreCase)) ||
          Analysis.ProgramMatcher.Matches(program, ProgramPattern));
 
+    /// <summary>Trace field holding machine (and fixture) for this rule's parts, e.g. "OP20". Blank uses the default machine field.</summary>
+    public string MachineField { get; set; } = "";
+
     /// <summary>Expected machine names (trace field values). Blank means any machine counts, one sample per distinct machine.</summary>
     public string Machines { get; set; } = "";
 
@@ -309,8 +328,8 @@ public sealed class SampleRule
     public static List<SampleRule> Defaults() => new()
     {
         new SampleRule { Name = "TMH", Title = "Transmission SC", Programs = new() { Data.DemoPartDataSource.TmhOp30 }, Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6", RequiredPerDay = 6 },
-        new SampleRule { Name = "CLH", Title = "Clutch SC", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
-        new SampleRule { Name = "CLH short", Title = "Metz Short", Programs = new() { Data.DemoPartDataSource.ClhShort }, Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH", Title = "Clutch SC", Programs = new() { Data.DemoPartDataSource.ClhOp20 }, MachineField = "OP20", Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
+        new SampleRule { Name = "CLH short", Title = "Metz Short", Programs = new() { Data.DemoPartDataSource.ClhShort }, MachineField = "OP20", Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", RequiredPerDay = 6 },
     };
 }
 

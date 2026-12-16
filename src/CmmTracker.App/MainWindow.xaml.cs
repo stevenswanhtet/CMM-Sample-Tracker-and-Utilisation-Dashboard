@@ -107,7 +107,7 @@ public partial class MainWindow : Window
             var settings = _settings;
             var fetchFrom = from.AddDays(-pad).ToDateTime(TimeOnly.MinValue);
             var fetchTo = to.AddDays(pad + 1).ToDateTime(TimeOnly.MinValue);
-            var parts = await source.GetPartsAsync(fetchFrom, fetchTo, settings.TraceFields.All());
+            var parts = await source.GetPartsAsync(fetchFrom, fetchTo, settings.TraceFieldsToFetch());
             var today = DateOnly.FromDateTime(DateTime.Today);
             var now = DateTime.Now;
             var result = await Task.Run(() => DailyAnalyzer.Analyze(parts, settings, from, to, today, now));
@@ -528,7 +528,7 @@ public partial class MainWindow : Window
             var settings = _settings;
             var sunday = monday.AddDays(6);
             var pad = Math.Max(0, settings.FetchPaddingDays);
-            var parts = await CreateSource().GetPartsAsync(monday.AddDays(-pad).ToDateTime(TimeOnly.MinValue), sunday.AddDays(pad + 1).ToDateTime(TimeOnly.MinValue), settings.TraceFields.All());
+            var parts = await CreateSource().GetPartsAsync(monday.AddDays(-pad).ToDateTime(TimeOnly.MinValue), sunday.AddDays(pad + 1).ToDateTime(TimeOnly.MinValue), settings.TraceFieldsToFetch());
             var now = DateTime.Now;
             var today = DateOnly.FromDateTime(now);
             var path = save.FileName;

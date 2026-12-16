@@ -30,7 +30,7 @@ public sealed class DemoPartDataSource : IPartDataSource
 
     public Task<IReadOnlyList<string>> GetTraceFieldNamesAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<string> list = new[] { "DMC", "MACHINE", "MC_DATE", "OPERATOR" };
+        IReadOnlyList<string> list = new[] { "DMC", "MACHINE", "MC_DATE", "OP20", "OPERATOR" };
         return Task.FromResult(list);
     }
 
@@ -50,8 +50,8 @@ public sealed class DemoPartDataSource : IPartDataSource
                 if (measured > now) return;
                 var p = new PartRecord { PartId = id++, QccFileId = program.GetHashCode() & 0xffff, Program = program, MeasureDate = measured };
                 if (mcDate is not null) p.Trace["MC_DATE"] = new TraceValue(mcDate);
-                // Machine and fixture share one trace field, e.g. "30.1 F1".
-                p.Trace["MACHINE"] = new TraceValue(fix.Length > 0 ? $"{machine} {fix}" : machine);
+                // Machine and fixture share one trace field, e.g. "30.1 F1". Clutch parts keep it in "OP20".
+                p.Trace[program.Contains("CLH") ? "OP20" : "MACHINE"] = new TraceValue(fix.Length > 0 ? $"{machine} {fix}" : machine);
                 p.Trace["OPERATOR"] = new TraceValue(rnd.Next(2) == 0 ? "A. Smith" : "J. Patel");
                 p.Trace["DMC"] = new TraceValue($"{program.Replace("MHEV ", "")[..3]}{day:yyMMdd}{rnd.Next(10000, 99999)}");
                 parts.Add(p);

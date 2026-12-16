@@ -142,7 +142,7 @@
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}">
                         One row per daily sample requirement. Press <Bold>Pick…</Bold> to choose the last-op program(s) from the database.
                         <Bold>Pattern</Bold> is optional and also matches programs by name: * matches anything, separate several with ;.
-                        <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. 30.1, 30.2, 30.3 …). Leave it blank to count one sample per different machine.
+                        <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. 30.1, 30.2, 30.3 …). Leave it blank to count one sample per different machine. <Bold>Machine field</Bold> is the trace field that holds machine and fixture for that rule, e.g. OP20 for clutch. Leave it blank to use the one on the Trace fields tab.
                         Masterpart programs are never counted as samples.
                     </TextBlock>
                     <GroupBox DockPanel.Dock="Bottom" Header="Fixture due each day" Margin="0,12,0,0" Padding="8">
@@ -204,6 +204,7 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Pattern (optional)" Binding="{Binding ProgramPattern}" Width="120"/>
+                            <DataGridTextColumn Header="Machine field" Binding="{Binding MachineField}" Width="100"/>
                             <DataGridTextColumn Header="Machines (comma separated)" Binding="{Binding Machines}" Width="*" MinWidth="140"/>
                             <DataGridTextColumn Header="Required / day" Binding="{Binding RequiredPerDay}" Width="100"/>
                             <DataGridCheckBoxColumn Header="Flag mixed fixture" Binding="{Binding CheckFixture, UpdateSourceTrigger=PropertyChanged}"/>
