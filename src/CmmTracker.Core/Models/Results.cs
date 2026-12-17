@@ -34,6 +34,12 @@ public sealed class SampleRow
     /// <summary>Machine and fixture together, e.g. "30.1 F1".</summary>
     public string MachineFixture => $"{Machine} {Fixture}".Trim();
 
+    /// <summary>Sorts by production date, then by the time the part was run.</summary>
+    public string DateTimeSortKey => $"{ProductionDay:yyyyMMdd} {MeasureDate:yyyyMMddHHmmss}";
+
+    /// <summary>All visible text of the row, for the Samples tab search box.</summary>
+    public string SearchText => string.Join("\n", new[] { Program, Rule, MachineFixture, Serial, ProductionDateRaw }.Concat(ExtraValues));
+
     /// <summary>Values of the extra trace fields, in the same order as <see cref="AnalysisResult.ExtraFields"/>.</summary>
     public string[] ExtraValues { get; init; } = Array.Empty<string>();
 
@@ -60,6 +66,7 @@ public sealed class RuleDayResult
     public int Measured { get; init; }
     public int TotalParts { get; init; }
     public IReadOnlyList<string> MissingMachines { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> DownMachines { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Fixtures { get; init; } = Array.Empty<string>();
     public bool FixtureCheck { get; init; }
     public bool FixtureMixed => FixtureCheck && Fixtures.Count > 1;
@@ -97,11 +104,19 @@ public sealed class RuleDayResult
     public string ExpectedFixtureText => ExpectedFixture is null ? "" : $"Expected fixture: {ExpectedFixture}";
 }
 
-public sealed record MachineCheck(string Machine, bool Measured, int Parts, string Fixture)
+public sealed record MachineCheck(string Machine, bool Measured, int Parts, string Fixture, bool Down = false)
 {
-    /// <summary>Machine and fixture on one line, e.g. "30.1 F1".</summary>
-    public string Label => $"{Machine} {Fixture}".Trim();
-    public string PartsText => Parts == 1 ? "1 part" : $"{Parts} parts";
+    /// <summary>Machine and fixture on one line, e.g. "30.1 F1"; "30.1 F1 down" when recorded as down.</summary>
+    public string Label => $"{Machine} {Fixture}".Trim() + (Down && !Measured ? " down" : "");
+    public string PartsText => Down && !Measured ? "Recorded as down this day" : Parts == 1 ? "1 part" : $"{Parts} parts";
+    public bool IsMissing => !Measured && !Down;
+    public bool IsDown => Down && !Measured;
+}
+
+/// <summary>A machine + fixture with no counted sample for several days in a row.</summary>
+public sealed record FixtureAlert(string Rule, string Machine, string Fixture, DateOnly? LastMeasured, int Days)
+{
+    public string Text => $"{Rule} {Machine} {Fixture}: not measured for {Days} days" + (LastMeasured is { } d ? $" (last {d:dd/MM})" : "");
 }
 
 /// <summary>Masterpart runs for one masterpart program on one day.</summary>
@@ -254,6 +269,9 @@ public sealed class AnalysisResult
 
     /// <summary>Every part of programs that are not daily samples (masterpart and other programs), for the Samples tab.</summary>
     public IReadOnlyList<SampleRow> OtherPartRows { get; init; } = Array.Empty<SampleRow>();
+
+    /// <summary>Machines and fixtures not measured for <see cref="Settings.AppSettings.NotMeasuredAlertDays"/> days or more.</summary>
+    public IReadOnlyList<FixtureAlert> Alerts { get; init; } = Array.Empty<FixtureAlert>();
 
     // Headline numbers, counted over finished days only (today is still in progress).
     public int DaysComplete => Days.Count(d => d.Status == DayStatus.Ok);

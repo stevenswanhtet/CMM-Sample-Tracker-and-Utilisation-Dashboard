@@ -71,6 +71,7 @@ public partial class SettingsWindow : Window
         ApplyProgramFilter();
 
         DefaultDays.Text = settings.DefaultDays.ToString();
+        AlertDays.Text = settings.NotMeasuredAlertDays.ToString();
         AutoRefresh.Text = settings.AutoRefreshMinutes.ToString();
         NightHour.Text = settings.NightShiftStartHour.ToString();
         DayHour.Text = settings.DayShiftStartHour.ToString();
@@ -137,6 +138,7 @@ public partial class SettingsWindow : Window
         _settings.MasterpartPrograms = _programs.Where(p => p.IsSelected).Select(p => p.Name).Take(1).ToList();
 
         _settings.DefaultDays = ParseInt(DefaultDays.Text, _settings.DefaultDays, 1, 366);
+        _settings.NotMeasuredAlertDays = ParseInt(AlertDays.Text, _settings.NotMeasuredAlertDays, 0, 60);
         _settings.AutoRefreshMinutes = ParseInt(AutoRefresh.Text, _settings.AutoRefreshMinutes, 0, 1440);
         _settings.NightShiftStartHour = ParseInt(NightHour.Text, _settings.NightShiftStartHour, 0, 23);
         _settings.DayShiftStartHour = ParseInt(DayHour.Text, _settings.DayShiftStartHour, 0, 23);

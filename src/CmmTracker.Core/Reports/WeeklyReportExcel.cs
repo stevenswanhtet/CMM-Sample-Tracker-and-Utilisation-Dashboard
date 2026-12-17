@@ -36,9 +36,9 @@ public static class WeeklyReportExcel
         ws.Range(row, 6, row, 8).Style.Border.OutsideBorder = XLBorderStyleValues.Medium;
         ws.Range(row, 6, row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         row++;
-        Legend(ws, row++, Tick, Green, XLColor.Black, "Sample measured");
-        Legend(ws, row++, Cross, Pink, Red, "Sample not measured");
-        Legend(ws, row++, "NA", Blue, XLColor.Black, "Machine/line not running etc");
+        Legend(ws, row++, 1, Green, XLColor.Black, "Sample measured (type 1)");
+        Legend(ws, row++, 0, Pink, Red, "Sample not measured (type 0)");
+        Legend(ws, row++, "NA", Blue, XLColor.Black, "Machine/line not running etc (type NA)");
         row++;
 
         foreach (var section in report.Sections)
@@ -110,10 +110,14 @@ public static class WeeklyReportExcel
         wb.SaveAs(path);
     }
 
-    private static void Legend(IXLWorksheet ws, int row, string mark, XLColor fill, XLColor font, string text)
+    /// <summary>Shows 1 as a tick and 0 as a cross; anything else (NA, text) as typed.</summary>
+    private const string MarkFormat = "[=1]\"" + Tick + "\";[=0]\"" + Cross + "\";General;@";
+
+    private static void Legend(IXLWorksheet ws, int row, XLCellValue mark, XLColor fill, XLColor font, string text)
     {
         var c = ws.Cell(row, 1);
         c.Value = mark;
+        c.Style.NumberFormat.Format = MarkFormat;
         c.Style.Fill.BackgroundColor = fill;
         c.Style.Font.FontColor = font;
         c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -169,6 +173,18 @@ public static class WeeklyReportExcel
                 var cell = ws.Cell(row, i + 2);
                 var data = r.Cells[i];
                 cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                if (awaitingRow)
+                {
+                    // Sample cells hold 1, 0 or NA so they can be changed by hand; conditional formats colour them.
+                    cell.Style.NumberFormat.Format = MarkFormat;
+                    switch (data.Mark)
+                    {
+                        case CellMark.Measured: cell.Value = 1; break;
+                        case CellMark.NotMeasured: cell.Value = 0; break;
+                        case CellMark.Down: cell.Value = "NA"; break;
+                    }
+                    continue;
+                }
                 switch (data.Mark)
                 {
                     case CellMark.Measured:
@@ -180,12 +196,21 @@ public static class WeeklyReportExcel
                         cell.Style.Fill.BackgroundColor = Pink;
                         cell.Style.Font.FontColor = Red;
                         break;
+                    case CellMark.Down:
+                        cell.Value = "NA";
+                        cell.Style.Fill.BackgroundColor = Blue;
+                        break;
                     default:
                         if (data.Text.Length > 0) cell.Value = data.Text;
                         break;
                 }
             }
             row++;
+        }
+        if (awaitingRow && rows.Count > 0)
+        {
+            var marks = ws.Range(row - rows.Count, 2, row - 1, 8);
+            ApplyMarkFormats(marks);
         }
         if (awaitingRow)
         {
@@ -199,6 +224,20 @@ public static class WeeklyReportExcel
         }
         Box(ws, row - 1, 8);
         return row;
+    }
+
+    /// <summary>1 = green tick, 0 = red cross, NA = blue, whatever is typed into the cell later.</summary>
+    private static void ApplyMarkFormats(IXLRange range)
+    {
+        // Excel treats a blank cell as 0, so the checks also require a number in the cell.
+        var first = range.FirstCell().Address.ToStringRelative(false);
+        range.AddConditionalFormat().WhenIsTrue($"AND(ISNUMBER({first}),{first}=1)").Fill.SetBackgroundColor(Green).Font.SetFontColor(XLColor.Black);
+        range.AddConditionalFormat().WhenIsTrue($"AND(ISNUMBER({first}),{first}=0)").Fill.SetBackgroundColor(Pink).Font.SetFontColor(Red);
+        range.AddConditionalFormat().WhenEquals("\"NA\"").Fill.SetBackgroundColor(Blue).Font.SetFontColor(XLColor.Black);
+        var validation = range.CreateDataValidation();
+        validation.List("\"1,0,NA\"", true);
+        validation.IgnoreBlanks = true;
+        validation.ShowErrorMessage = false;
     }
 
     private static void Box(IXLWorksheet ws, int lastRow, int lastCol)

@@ -13,6 +13,8 @@ public enum CellMark
     NotMeasured,
     /// <summary>Due today and not measured yet.</summary>
     Pending,
+    /// <summary>Machine or fixture recorded as down: NA.</summary>
+    Down,
 }
 
 public sealed record ReportCell(CellMark Mark, string Text = "");
@@ -60,9 +62,11 @@ public sealed class WeeklyReport
         foreach (var rule in settings.SampleRules.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.Name)))
         {
             var dayResults = days.Select(d => byDay.TryGetValue(d, out var s) ? s.Rules.FirstOrDefault(r => r.Rule == rule.Name) : null).ToList();
+            // Every machine gets a row for every fixture, even one not measured all week. With no machine list on the
+            // rule, the machines seen anywhere in the loaded data are used.
             var machines = rule.MachineList.Count > 0
                 ? rule.MachineList.ToList()
-                : dayResults.Where(r => r is not null).SelectMany(r => r!.Samples.Select(x => x.Machine)).Where(m => m.Length > 0)
+                : analysis.Samples.Concat(analysis.WrongFixtureSamples).Where(x => x.Rule == rule.Name).Select(x => x.Machine).Where(m => m.Length > 0)
                     .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m, NaturalComparer.Instance).ToList();
 
             var rows = new List<ReportRow>();
@@ -95,6 +99,7 @@ public sealed class WeeklyReport
 
                         if (day > today) { cells.Add(new ReportCell(CellMark.Blank)); continue; }
                         if (!isDue) { cells.Add(new ReportCell(CellMark.Blank)); continue; }
+                        if (!done && settings.IsDown(day, rule.Name, machine, fixture)) { cells.Add(new ReportCell(CellMark.Down)); continue; }
                         due++;
                         if (done)
                         {

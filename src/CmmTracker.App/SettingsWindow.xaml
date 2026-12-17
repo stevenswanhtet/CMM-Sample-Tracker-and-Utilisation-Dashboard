@@ -1,4 +1,4 @@
-<Window x:Class="CmmTracker.App.SettingsWindow"
+<Window Icon="Assets/app.ico" x:Class="CmmTracker.App.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Settings" Height="740" Width="900" MinWidth="700" MinHeight="520"
@@ -187,6 +187,9 @@
                         <Button Content="Add rule" Click="AddRule_Click" Margin="0,0,6,0"/>
                         <Button Content="Remove selected" Click="RemoveRule_Click"/>
                         <Button Content="Reset to TMH/CLH defaults" Click="ResetRules_Click"/>
+                        <TextBlock Text="Warn when a machine and fixture is not measured for" VerticalAlignment="Center" Margin="18,0,6,0"/>
+                        <TextBox x:Name="AlertDays" Width="40" Margin="0" VerticalAlignment="Center"/>
+                        <TextBlock Text="days (0 = off)" VerticalAlignment="Center" Margin="6,0,0,0"/>
                     </StackPanel>
                     <DataGrid x:Name="RulesGrid" IsReadOnly="False" CanUserAddRows="False" SelectionUnit="FullRow">
                         <DataGrid.Columns>

@@ -49,7 +49,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Settings could not be read, so defaults are used.\n\n{ex.Message}", "CMM Sample Tracker", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show($"Settings could not be read, so defaults are used.\n\n{ex.Message}", "DT2 CMM Sample Tracker", MessageBoxButton.OK, MessageBoxImage.Warning);
             return AppSettings.CreateFirstRun();
         }
     }
@@ -147,10 +147,7 @@ public partial class MainWindow : Window
         if (r.Days.Count > 0) DaysGrid.SelectedIndex = 0; else ShowDay(null);
 
         BuildSampleExtraColumns(r);
-        SampleRuleFilter.SelectionChanged -= SampleFilter_Changed;
-        SampleRuleFilter.ItemsSource = new[] { "All" }.Concat(r.RuleNames).Concat(new[] { "Masterpart", "Other" }).ToList();
-        SampleRuleFilter.SelectedIndex = 0;
-        SampleRuleFilter.SelectionChanged += SampleFilter_Changed;
+        RenderAlerts(r);
         ApplySampleFilter();
 
 
@@ -174,6 +171,33 @@ public partial class MainWindow : Window
             await Screenshots.SaveAsync(this, Path.Combine(folder, names[i] + ".png"));
         }
         Tabs.SelectedIndex = 0;
+    }
+
+    private void RenderAlerts(AnalysisResult r)
+    {
+        if (r.Alerts.Count == 0)
+        {
+            AlertBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+        AlertBanner.Visibility = Visibility.Visible;
+        AlertTitle.Text = r.Alerts.Count == 1
+            ? $"1 machine and fixture not measured for {_settings.NotMeasuredAlertDays} days or more"
+            : $"{r.Alerts.Count} machines and fixtures not measured for {_settings.NotMeasuredAlertDays} days or more";
+        AlertText.Text = string.Join("     ", r.Alerts.Select(a => a.Text));
+    }
+
+    private async void Downtime_Click(object sender, RoutedEventArgs e)
+    {
+        if (DaysGrid.SelectedItem is not DaySummary day) return;
+        var dialog = new DowntimeWindow(day.Day, _settings) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _settings.Downtime = _settings.Downtime.Where(d => d.Date != day.Day).Concat(dialog.Entries)
+            .OrderBy(d => d.Date).ToList();
+        SaveViewSettings();
+        var selected = day.Day;
+        await RefreshAsync();
+        if (_result?.Days.FirstOrDefault(d => d.Day == selected) is { } again) SelectDay(again);
     }
 
     private void SelectDay(DaySummary? day)
@@ -404,6 +428,13 @@ public partial class MainWindow : Window
         var due = _settings.FixtureSchedule.ExpectedFor(day.Day);
         FixtureDueText.Text = due is null ? "Fixture schedule is off" : $"Fixture due on {day.Day:dd/MM}: {due}";
         SwitchFixtureButton.Visibility = _settings.FixtureSchedule.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        var downs = _settings.Downtime.Where(d => d.Date == day.Day).ToList();
+        DowntimeText.Text = downs.Count == 0 ? "" : "Recorded as down: " + string.Join("; ", downs.Select(d =>
+        {
+            var rule = _settings.SampleRules.FirstOrDefault(r => string.Equals(r.Name, d.Rule, StringComparison.OrdinalIgnoreCase))?.DisplayTitle ?? "all programs";
+            var what = string.IsNullOrWhiteSpace(d.Machine) ? "all machines" : $"{d.Machine} {d.Fixture}".Trim();
+            return $"{what} ({rule}{(string.IsNullOrWhiteSpace(d.Reason) ? "" : ", " + d.Reason)})";
+        }));
         MasterCards.ItemsSource = day.Masterparts;
         NoMasterText.Visibility = day.MasterpartConfigured ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -457,12 +488,10 @@ public partial class MainWindow : Window
             2 => rows.OrderBy(s => s.MeasureDate ?? DateTime.MaxValue),
             _ => rows.OrderByDescending(s => s.ProductionDay).ThenBy(s => s.OtherProgram ? 1 : 0).ThenBy(s => s.Rule).ThenBy(s => s.Program).ThenBy(s => s.Machine, NaturalComparer.Instance).ThenBy(s => s.MeasureDate),
         };
-        if (SampleRuleFilter.SelectedItem is string rule && rule != "All") rows = rows.Where(s => s.Rule == rule);
         var text = SampleSearch.Text?.Trim();
         if (!string.IsNullOrEmpty(text))
-            rows = rows.Where(s => s.MachineFixture.Contains(text, StringComparison.OrdinalIgnoreCase) || s.Serial.Contains(text, StringComparison.OrdinalIgnoreCase));
-        if (SampleNightOnly.IsChecked == true) rows = rows.Where(s => s.NightShift);
-        if (SampleIssuesOnly.IsChecked == true) rows = rows.Where(s => s.Duplicate || !s.ExpectedMachine || s.WrongFixture);
+            rows = rows.Where(s => s.SearchText.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                   || s.ProductionDay.ToString("dd/MM/yyyy").Contains(text, StringComparison.OrdinalIgnoreCase));
         var list = rows.ToList();
         SamplesGrid.ItemsSource = list;
         SampleCount.Text = $"{list.Count} part(s)" + (picked.Count > 0 ? $" from {picked.Count} program(s)" : " from the daily-sample programs");

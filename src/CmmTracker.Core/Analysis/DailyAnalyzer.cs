@@ -162,7 +162,7 @@ public static class DailyAnalyzer
         var lastDay = to > today ? today : to;
         for (var day = from; day <= lastDay; day = day.AddDays(1))
         {
-            var ruleResults = rules.Select(r => EvaluateRule(r, samplesByDayRule[(day, r.Name)].ToList(), wrongByDayRule[(day, r.Name)].ToList(),
+            var ruleResults = rules.Select(r => EvaluateRule(r, settings, day, samplesByDayRule[(day, r.Name)].ToList(), wrongByDayRule[(day, r.Name)].ToList(),
                 r.CheckFixture ? settings.FixtureSchedule.ExpectedFor(day) : null)).ToList();
 
             var dayParts = partsByDay[day].ToList();
@@ -215,6 +215,9 @@ public static class DailyAnalyzer
             PartsWithoutProductionDate = noDate,
             WrongFixtureSamples = wrongFixture,
             OtherPartRows = otherRows,
+            Alerts = FindAlerts(rules, samples, settings,
+                classified.Count > 0 ? classified.Min(c => c.Day) : from,
+                to < today ? to : today.AddDays(-1)),
         };
     }
 
@@ -240,18 +243,23 @@ public static class DailyAnalyzer
         return inDay ? Shift.Day : Shift.Night;
     }
 
-    private static RuleDayResult EvaluateRule(SampleRule rule, List<SampleRow> samples, List<SampleRow> wrong, string? expectedFixture)
+    private static RuleDayResult EvaluateRule(SampleRule rule, AppSettings settings, DateOnly day, List<SampleRow> samples, List<SampleRow> wrong, string? expectedFixture)
     {
         var expected = rule.MachineList;
         int measured;
         IReadOnlyList<string> missing;
         var required = rule.RequiredPerDay > 0 ? rule.RequiredPerDay : expected.Count;
+        var byMachine = samples.Where(s => s.Machine.Length > 0).GroupBy(s => s.Machine, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        // Machines recorded as down (on the day's fixture) and not measured anyway are not required that day.
+        var down = expected.Where(m => !byMachine.ContainsKey(m) && settings.IsDown(day, rule.Name, m, expectedFixture)).ToList();
 
         if (expected.Count > 0)
         {
             var covered = samples.Where(s => s.ExpectedMachine).Select(s => s.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
             measured = covered.Count;
-            missing = expected.Where(m => !covered.Contains(m)).ToList();
+            missing = expected.Where(m => !covered.Contains(m) && !down.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
+            required = Math.Max(0, required - down.Count);
         }
         else
         {
@@ -259,14 +267,14 @@ public static class DailyAnalyzer
             measured = samples.Where(s => s.Machine.Length > 0).Select(s => s.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count()
                        + samples.Count(s => s.Machine.Length == 0);
             missing = Array.Empty<string>();
+            if (settings.IsDown(day, rule.Name, "", expectedFixture) && settings.Downtime.Any(d => d.Matches(day, rule.Name, "", expectedFixture) && string.IsNullOrWhiteSpace(d.Machine)))
+                required = Math.Min(required, measured);
         }
 
-        var byMachine = samples.Where(s => s.Machine.Length > 0).GroupBy(s => s.Machine, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         var machineNames = expected.Count > 0 ? expected : byMachine.Keys.OrderBy(m => m, NaturalComparer.Instance).ToList();
         var checks = machineNames.Select(m => byMachine.TryGetValue(m, out var list)
             ? new MachineCheck(m, true, list.Count, string.Join("+", list.Select(x => x.Fixture).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)))
-            : new MachineCheck(m, false, 0, expectedFixture ?? "")).ToList();
+            : new MachineCheck(m, false, 0, expectedFixture ?? "", down.Contains(m, StringComparer.OrdinalIgnoreCase))).ToList();
         if (expected.Count > 0)
         {
             // Machines sampled that are not in the rule's list still show, so a typo in the list is easy to spot.
@@ -285,11 +293,44 @@ public static class DailyAnalyzer
             Measured = measured,
             TotalParts = samples.Count,
             MissingMachines = missing,
+            DownMachines = down,
             Fixtures = samples.Select(s => s.Fixture).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(f => f, NaturalComparer.Instance).ToList(),
             FixtureCheck = rule.CheckFixture,
             Samples = samples,
         };
+    }
+
+    /// <summary>
+    /// Machines and fixtures with no counted sample for <see cref="AppSettings.NotMeasuredAlertDays"/> days in a row,
+    /// up to the last finished day. Days recorded as down for that machine and fixture are not counted.
+    /// </summary>
+    private static List<FixtureAlert> FindAlerts(IReadOnlyList<SampleRule> rules, List<SampleRow> samples, AppSettings settings, DateOnly earliest, DateOnly lastFinished)
+    {
+        var alerts = new List<FixtureAlert>();
+        var limit = settings.NotMeasuredAlertDays;
+        if (limit <= 0 || lastFinished < earliest) return alerts;
+        var fixtures = settings.FixtureSchedule.Fixtures.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim().ToUpperInvariant()).Distinct().ToList();
+        if (fixtures.Count == 0) return alerts;
+        foreach (var rule in rules.Where(r => r.MachineList.Count > 0))
+        {
+            foreach (var machine in rule.MachineList)
+            {
+                foreach (var fixture in fixtures)
+                {
+                    var last = samples.Where(s => s.Rule == rule.Name && s.ProductionDay <= lastFinished
+                                                  && string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase)
+                                                  && string.Equals(s.Fixture, fixture, StringComparison.OrdinalIgnoreCase))
+                        .Select(s => (DateOnly?)s.ProductionDay).DefaultIfEmpty(null).Max();
+                    var start = last?.AddDays(1) ?? earliest;
+                    var days = 0;
+                    for (var d = start; d <= lastFinished; d = d.AddDays(1))
+                        if (!settings.IsDown(d, rule.Name, machine, fixture)) days++;
+                    if (days >= limit) alerts.Add(new FixtureAlert(rule.DisplayTitle, machine, fixture, last, days));
+                }
+            }
+        }
+        return alerts.OrderByDescending(a => a.Days).ThenBy(a => a.Rule).ThenBy(a => a.Machine, NaturalComparer.Instance).ThenBy(a => a.Fixture).ToList();
     }
 
     private static DayStatus GetStatus(List<RuleDayResult> rules, List<MasterpartDayResult> masterparts, DateOnly day, DateOnly today)

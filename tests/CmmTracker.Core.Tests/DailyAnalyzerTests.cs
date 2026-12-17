@@ -431,6 +431,62 @@ public class DailyAnalyzerTests
     }
 
     [Fact]
+    public void DownMachine_IsNotRequired_AndShowsAsDown()
+    {
+        var s = Settings("TMH MASTER");
+        s.FixtureSchedule = new FixtureSchedule { Enabled = false };
+        s.Downtime.Add(new DowntimeEntry { Date = Day1, Rule = "TMH", Machine = "OP30-3", Reason = "Spindle" });
+        var parts = FullDay(Day1, "F1").Where(p => !(p.Program == "TMH OP30" && p.GetTraceText("MACHINE") == "OP30-3")).ToList();
+        var day = DailyAnalyzer.Analyze(parts, s, Day1, Day1, Day1.AddDays(5)).Days.Single();
+        var tmh = day.Rules.Single(r => r.Rule == "TMH");
+        Assert.True(tmh.Met);
+        Assert.Equal("5/5", tmh.CountText);
+        Assert.Empty(tmh.MissingMachines);
+        Assert.True(tmh.MachineChecks.Single(c => c.Machine == "OP30-3").IsDown);
+        Assert.Equal(DayStatus.Ok, day.Status);
+        // Another day, or another rule, is not affected.
+        Assert.False(s.IsDown(Day1.AddDays(1), "TMH", "OP30-3", "F1"));
+        Assert.False(s.IsDown(Day1, "CLH", "OP30-3", "F1"));
+    }
+
+    [Fact]
+    public void FixtureNotMeasuredForDays_IsFlagged_DownDaysSkipped()
+    {
+        var s = Settings();
+        s.FixtureSchedule = new FixtureSchedule { Enabled = false };
+        s.SampleRules[1].Machines = "OP20-1,OP20-2,OP20-3,OP20-4,OP20-5,OP20-6";
+        var parts = new List<PartRecord>();
+        for (var i = 0; i < 6; i++)
+        {
+            var fixture = i % 2 == 0 ? "F1" : "F2";
+            parts.AddRange(FullDay(Day1.AddDays(i), fixture).Where(p => !(fixture == "F2" && p.GetTraceText("MACHINE") == "OP30-3")));
+        }
+        var today = Day1.AddDays(6);
+        var r = DailyAnalyzer.Analyze(parts, s, Day1, today, today);
+        var alert = Assert.Single(r.Alerts);
+        Assert.Equal(("TMH", "OP30-3", "F2"), (alert.Rule, alert.Machine, alert.Fixture));
+        Assert.Equal(6, alert.Days);
+
+        // Recording it as down on three of those days brings it under the limit of 4.
+        foreach (var d in new[] { 1, 3, 5 }) s.Downtime.Add(new DowntimeEntry { Date = Day1.AddDays(d), Machine = "OP30-3", Fixture = "F2" });
+        Assert.Empty(DailyAnalyzer.Analyze(parts, s, Day1, today, today).Alerts);
+        s.NotMeasuredAlertDays = 0;
+        s.Downtime.Clear();
+        Assert.Empty(DailyAnalyzer.Analyze(parts, s, Day1, today, today).Alerts);
+    }
+
+    [Fact]
+    public void OldSettings_EmptyMachineListsAreFilledIn()
+    {
+        var json = "{ \"SettingsVersion\": 4, \"SampleRules\": [ { \"Name\": \"TMH SC\", \"Programs\": [\"MHEV_TMH_507870_SC\"] }, { \"Name\": \"CLH SC\", \"Programs\": [\"MHEV_CLH_ASSY_507882_SC\"] }, { \"Name\": \"Short\", \"Programs\": [\"MHEV_CLH_METZ_SHORT_V3\"] }, { \"Name\": \"X\", \"Machines\": \"1, 2\" } ] }";
+        var path = Path.Combine(Path.GetTempPath(), $"cmm-old-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, json);
+        var s = AppSettings.Load(path);
+        Assert.Equal(new[] { "30.1, 30.2, 30.3, 30.4, 30.5, 30.6", "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", "20.1, 20.2, 20.3, 20.4, 20.5, 20.6", "1, 2" },
+            s.SampleRules.Select(r => r.Machines));
+    }
+
+    [Fact]
     public void OldSettings_MoveToSevenOClockShifts()
     {
         var json = "{ \"DayShiftStartHour\": 6, \"NightShiftStartHour\": 18, \"MasterpartSlots\": [ { \"Name\": \"Morning\", \"FromHour\": 6, \"ToHour\": 9 }, { \"Name\": \"Night\", \"FromHour\": 18, \"ToHour\": 6 } ] }";

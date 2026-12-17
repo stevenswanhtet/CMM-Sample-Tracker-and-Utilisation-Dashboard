@@ -8,7 +8,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>CmmTracker.App</RootNamespace>
     <AssemblyName>CmmSampleTracker</AssemblyName>
-    <Product>CMM Sample Tracker</Product>
+    <Product>DT2 CMM Sample Tracker</Product>
+    <AssemblyTitle>DT2 CMM Sample Tracker</AssemblyTitle>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Version>1.0.0</Version>
   </PropertyGroup>
   <!-- dotnet publish -c Release -r win-x64 gives one portable exe that needs nothing installed. -->
@@ -18,6 +20,10 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CmmTracker.Core\CmmTracker.Core.csproj" />
   </ItemGroup>

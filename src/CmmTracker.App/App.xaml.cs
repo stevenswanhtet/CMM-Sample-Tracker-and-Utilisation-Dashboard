@@ -42,7 +42,7 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
-        MessageBox.Show(e.Exception.Message, "CMM Sample Tracker", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(e.Exception.Message, "DT2 CMM Sample Tracker", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

@@ -49,6 +49,23 @@ public class WeeklyReportTests
     }
 
     [Fact]
+    public async Task DownMachine_IsNaInTheReport()
+    {
+        var settings = AppSettings.CreateFirstRun();
+        var monday = new DateOnly(2026, 12, 7);
+        var now = new DateTime(2026, 12, 15, 12, 0, 0);
+        settings.Downtime.Add(new DowntimeEntry { Date = monday, Rule = "TMH", Machine = "30.2" });
+        var parts = await new DemoPartDataSource().GetPartsAsync(monday.AddDays(-2).ToDateTime(TimeOnly.MinValue), monday.AddDays(9).ToDateTime(TimeOnly.MinValue), settings.TraceFields.All());
+        parts = parts.Where(p => !(p.Program == DemoPartDataSource.TmhOp30 && p.GetTraceText("MACHINE")?.StartsWith("30.2") == true
+                                   && p.MeasureDate?.Date == monday.ToDateTime(TimeOnly.MinValue))).ToList();
+        var analysis = DailyAnalyzer.Analyze(parts, settings, monday, monday.AddDays(6), DateOnly.FromDateTime(now), now);
+        var report = WeeklyReport.Build(analysis, null, settings, monday, now);
+        var row = report.Sections[0].Rows.Single(r => r.Label == "30.2 F1");
+        Assert.Equal(CellMark.Down, row.Cells[0].Mark);
+        WeeklyReportExcel.Save(report, Path.Combine(Path.GetTempPath(), "cmm-week50-down.xlsx"));
+    }
+
+    [Fact]
     public async Task CurrentWeek_FutureDaysBlank_TodayPending()
     {
         var now = new DateTime(2026, 12, 15, 9, 0, 0); // Tuesday morning

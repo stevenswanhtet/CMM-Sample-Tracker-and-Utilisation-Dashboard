@@ -123,6 +123,15 @@ public sealed class AppSettings
         return Path.Combine(dir, "settings.json");
     }
 
+    /// <summary>Machines or fixtures recorded as down on a day. Edited from the day panel, not behind the settings password.</summary>
+    public List<DowntimeEntry> Downtime { get; set; } = new();
+
+    /// <summary>Flag a machine + fixture with no counted sample for this many days in a row (0 = off).</summary>
+    public int NotMeasuredAlertDays { get; set; } = 4;
+
+    public bool IsDown(DateOnly day, string rule, string machine, string? fixture) =>
+        Downtime.Any(d => d.Matches(day, rule, machine, fixture));
+
     /// <summary>Programs listed on the Samples tab. Empty shows the daily-sample programs only.</summary>
     public List<string> SamplesTabPrograms { get; set; } = new();
 
@@ -132,7 +141,7 @@ public sealed class AppSettings
     /// <summary>Bumped when defaults change in a way saved settings should pick up.</summary>
     public int SettingsVersion { get; set; } = CurrentVersion;
 
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     public static AppSettings Load(string? path = null)
     {
@@ -182,6 +191,17 @@ public sealed class AppSettings
                          && (r.Name.Trim().StartsWith("CLH", StringComparison.OrdinalIgnoreCase)
                              || r.Programs.Any(p => p.Contains("CLH", StringComparison.OrdinalIgnoreCase)))))
                 rule.MachineField = "OP20";
+        }
+        if (SettingsVersion < 5)
+        {
+            // Rules with no machine list made the weekly report build rows from whatever was measured, so a machine or
+            // fixture missed all week vanished. Fill in the plant's machines (30.1-30.6 for TMH, 20.1-20.6 for clutch).
+            foreach (var rule in SampleRules.Where(r => string.IsNullOrWhiteSpace(r.Machines)))
+            {
+                var text = (rule.Name + " " + string.Join(" ", rule.Programs) + " " + rule.ProgramPattern).ToUpperInvariant();
+                if (text.Contains("TMH")) rule.Machines = "30.1, 30.2, 30.3, 30.4, 30.5, 30.6";
+                else if (text.Contains("CLH") || text.Contains("CLUTCH") || text.Contains("METZ")) rule.Machines = "20.1, 20.2, 20.3, 20.4, 20.5, 20.6";
+            }
         }
         SettingsVersion = CurrentVersion;
     }
