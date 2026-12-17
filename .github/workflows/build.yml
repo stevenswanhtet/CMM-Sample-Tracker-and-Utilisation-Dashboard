@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/CmmTracker.Core.Tests -c Release
+      - name: Publish single exe
+        run: dotnet publish src/CmmTracker.App -c Release -r win-x64 -o publish -p:DebugType=None
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CmmSampleTracker-win-x64
+          path: publish/CmmSampleTracker.exe
+      - name: Screenshots (demo data)
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          Set-Culture en-GB
+          $p = Start-Process -FilePath publish/CmmSampleTracker.exe -ArgumentList '--screenshots', "$PWD/screenshots" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Screenshot run timed out" }
+          if ($p.ExitCode -ne 0) { throw "Screenshot run failed with exit code $($p.ExitCode)" }
+          Get-ChildItem screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+      - name: Save screenshots to the branch (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force docs/screenshots | Out-Null
+          Remove-Item docs/screenshots/*.png -ErrorAction SilentlyContinue
+          Copy-Item screenshots/*.png docs/screenshots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Update app screenshots [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          }

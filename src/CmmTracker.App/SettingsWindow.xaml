@@ -1,0 +1,369 @@
+<Window Icon="Assets/app.ico" x:Class="CmmTracker.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Height="740" Width="900" MinWidth="700" MinHeight="520"
+        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13" Background="{StaticResource WindowBackBrush}">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Padding" Value="4,3"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,4,12,0"/>
+        </Style>
+        <Style x:Key="Help" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Save" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click"/>
+            <Button Content="Cancel" IsCancel="True"/>
+        </StackPanel>
+        <TabControl x:Name="SettingsTabs">
+            <!-- Connection -->
+            <TabItem Header="Connection">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <CheckBox x:Name="DemoMode" Grid.ColumnSpan="2" Content="Use demo data (no SQL server needed)" Margin="0,0,0,6"/>
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Help}"
+                               Text="Untick demo data to read QC-Calc's SQL Server database. The app only runs SELECT queries. Use a SQL login with read-only (db_datareader) access."/>
+                    <TextBlock Grid.Row="2" Text="SQL Server" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="Server" Grid.Row="2" Grid.Column="1" ToolTip="e.g. QCSERVER\SQLEXPRESS or 10.0.0.5,1433"/>
+                    <TextBlock Grid.Row="3" Text="Database" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="Database" Grid.Row="3" Grid.Column="1"/>
+                    <TextBlock Grid.Row="4" Text="SQL login" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="UserName" Grid.Row="4" Grid.Column="1"/>
+                    <TextBlock Grid.Row="5" Text="Password" Style="{StaticResource FieldLabel}"/>
+                    <PasswordBox x:Name="Password" Grid.Row="5" Grid.Column="1" ToolTip="Saved encrypted for your Windows user"/>
+                    <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                        <CheckBox x:Name="Encrypt" Content="Encrypt connection" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="TrustCert" Content="Trust server certificate"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="Test connection" Click="Test_Click" Margin="0,0,10,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TestResult" Grid.Row="8" Grid.Column="1" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                </Grid>
+            </TabItem>
+
+            <!-- Trace fields -->
+            <TabItem Header="Trace fields">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="2" Style="{StaticResource Help}"
+                               Text="Names of the QC-Calc trace fields (factor_desc). Type them, or press Load to pick from the names in the database. Case does not matter."/>
+                    <TextBlock Grid.Row="1" Text="Production date" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="FieldDate" Grid.Row="1" Grid.Column="1" IsEditable="True"/>
+                    <TextBlock Grid.Row="2" Text="Machine (+ fixture)" Style="{StaticResource FieldLabel}"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1">
+                        <ComboBox x:Name="FieldMachine" IsEditable="True"/>
+                        <CheckBox x:Name="Combined" Content="Machine and fixture are in this one field, e.g. &quot;30.1 F1&quot;" Margin="0,0,0,4"
+                                  Checked="Combined_Changed" Unchecked="Combined_Changed"/>
+                        <StackPanel x:Name="CombinedPanel" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Fixture looks like" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBox x:Name="FixturePattern" Width="90" Margin="0" ToolTip="Regular expression for the fixture part. F\d+ matches F1, F2, F12…"/>
+                            <TextBlock x:Name="SplitPreview" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Grid.Row="3" Text="Fixture" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="FieldFixture" Grid.Row="3" Grid.Column="1" IsEditable="True"/>
+                    <TextBlock Grid.Row="4" Text="DMC serial" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="FieldSerial" Grid.Row="4" Grid.Column="1" IsEditable="True"/>
+                    <TextBlock Grid.Row="5" Text="MC_DATE format" Style="{StaticResource FieldLabel}"/>
+                    <StackPanel Grid.Row="5" Grid.Column="1">
+                        <TextBox x:Name="DateFormat" Margin="0,0,0,2"/>
+                        <TextBlock Style="{StaticResource Help}" Text="Leave blank to read common formats (dd/MM/yyyy, yyyy-MM-dd, yyyyMMdd…). Set it, e.g. MM/dd/yyyy, if dates are read wrongly."/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Content="Load names from database" Click="LoadFields_Click" Margin="0"/>
+                        <TextBlock x:Name="FieldsStatus" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="7" Text="Extra trace fields" Style="{StaticResource FieldLabel}"/>
+                    <StackPanel Grid.Row="7" Grid.Column="1">
+                        <TextBlock Style="{StaticResource Help}" Text="Any other trace fields to show as columns on the Samples tab and in the export, e.g. operator or batch. Pick them from the database or type a name and press Add."/>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Pick from database…" Click="PickExtraFields_Click" Margin="6,0,0,0"/>
+                            <Button DockPanel.Dock="Right" Content="Add" Click="AddExtraField_Click" Margin="6,0,0,0"/>
+                            <ComboBox x:Name="ExtraFieldInput" IsEditable="True" Margin="0"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="8" Grid.Column="1">
+                        <Button DockPanel.Dock="Right" Content="Remove" Click="RemoveExtraField_Click" VerticalAlignment="Top" Margin="6,0,0,0"/>
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White" MinHeight="80">
+                            <ListBox x:Name="ExtraFieldList" BorderThickness="0" SelectionMode="Extended"/>
+                        </Border>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sampling rules -->
+            <TabItem Header="Daily samples">
+                <DockPanel Margin="16">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}">
+                        One row per daily sample requirement. Press <Bold>Pick…</Bold> to choose the last-op program(s) from the database.
+                        <Bold>Pattern</Bold> is optional and also matches programs by name: * matches anything, separate several with ;.
+                        <Bold>Machines</Bold> lists the expected machine names separated by commas (e.g. 30.1, 30.2, 30.3 …). Leave it blank to count one sample per different machine. <Bold>Machine field</Bold> is the trace field that holds machine and fixture for that rule, e.g. OP20 for clutch. Leave it blank to use the one on the Trace fields tab.
+                        Masterpart programs are never counted as samples.
+                    </TextBlock>
+                    <GroupBox DockPanel.Dock="Bottom" Header="Fixture due each day" Margin="0,12,0,0" Padding="8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="300"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <CheckBox x:Name="FixtureEnabled" Content="Only count samples on the fixture due for their MC_DATE" Margin="0,0,0,6"/>
+                                <CheckBox x:Name="FixtureAlternate" Content="Alternate fixtures every day" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Fixtures in order" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox x:Name="FixtureNames" Width="100" Margin="0"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Help}" Margin="0"
+                                           Text="Each row fixes the fixture from that date on, then it alternates. Add a row when the rotation changes. Parts on any other fixture are left out of the samples and noted on the day."/>
+                                <TextBlock x:Name="FixturePreview" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <DockPanel Grid.Column="2">
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button Content="Add change" Click="AddFixtureChange_Click" Margin="0,0,6,0"/>
+                                    <Button Content="Remove selected" Click="RemoveFixtureChange_Click"/>
+                                </StackPanel>
+                                <DataGrid x:Name="FixtureGrid" IsReadOnly="False" CanUserAddRows="False" Height="110" CellEditEnding="FixtureGrid_CellEditEnding">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Header="From date" Width="*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <DatePicker SelectedDate="{Binding Date, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" SelectedDateChanged="FixtureDate_Changed"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Fixture" Binding="{Binding Fixture}" Width="70"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Grid>
+                    </GroupBox>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Add rule" Click="AddRule_Click" Margin="0,0,6,0"/>
+                        <Button Content="Remove selected" Click="RemoveRule_Click"/>
+                        <Button Content="Reset to TMH/CLH defaults" Click="ResetRules_Click"/>
+                        <TextBlock Text="Warn when a machine and fixture is not measured for" VerticalAlignment="Center" Margin="18,0,6,0"/>
+                        <TextBox x:Name="AlertDays" Width="40" Margin="0" VerticalAlignment="Center"/>
+                        <TextBlock Text="days (0 = off)" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    </StackPanel>
+                    <DataGrid x:Name="RulesGrid" IsReadOnly="False" CanUserAddRows="False" SelectionUnit="FullRow">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="80"/>
+                            <DataGridTextColumn Header="Report title" Binding="{Binding Title}" Width="120"/>
+                            <DataGridTemplateColumn Header="Programs" Width="220">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Pick…" MinWidth="0" Padding="8,0" Margin="4,0,0,0" Click="PickRulePrograms_Click" Tag="{Binding}"/>
+                                            <TextBlock Text="{Binding ProgramsText, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding ProgramsText, Mode=OneWay}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Pattern (optional)" Binding="{Binding ProgramPattern}" Width="120"/>
+                            <DataGridTextColumn Header="Machine field" Binding="{Binding MachineField}" Width="100"/>
+                            <DataGridTextColumn Header="Machines (comma separated)" Binding="{Binding Machines}" Width="*" MinWidth="140"/>
+                            <DataGridTextColumn Header="Required / day" Binding="{Binding RequiredPerDay}" Width="100"/>
+                            <DataGridCheckBoxColumn Header="Flag mixed fixture" Binding="{Binding CheckFixture, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Masterpart -->
+            <TabItem Header="Masterpart">
+                <DockPanel Margin="16">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
+                               Text="Tick the QC-Calc program used for the masterpart. Press Load to list the programs in the database."/>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Load programs" Click="LoadPrograms_Click" Margin="0,0,10,0"/>
+                        <TextBlock Text="Search" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox x:Name="ProgramSearch" Width="200" Margin="0" TextChanged="ProgramSearch_TextChanged"/>
+                        <CheckBox x:Name="ShowArchived" Content="Show archived" VerticalAlignment="Center" Margin="12,0,0,0" Checked="ProgramSearch_TextChanged" Unchecked="ProgramSearch_TextChanged"/>
+                        <CheckBox x:Name="ShowTickedOnly" Content="Ticked only" VerticalAlignment="Center" Margin="12,0,0,0" Checked="ProgramSearch_TextChanged" Unchecked="ProgramSearch_TextChanged"/>
+                    </StackPanel>
+                    <GroupBox DockPanel.Dock="Bottom" Header="When it must run" Margin="0,10,0,0" Padding="8">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                                <Button Content="Add window" Click="AddSlot_Click" Margin="0,0,0,6"/>
+                                <Button Content="Remove selected" Click="RemoveSlot_Click"/>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
+                                       Text="One run is needed inside each window every day (hours 0-23). A window that passes midnight, like 18 to 6, covers the whole night shift. A day is only flagged once a window has closed without a run."/>
+                            <DataGrid x:Name="SlotGrid" IsReadOnly="False" CanUserAddRows="False" Height="90">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Run" Binding="{Binding Name}" Width="*"/>
+                                    <DataGridTextColumn Header="From hour" Binding="{Binding FromHour}" Width="90"/>
+                                    <DataGridTextColumn Header="To hour" Binding="{Binding ToHour}" Width="90"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </GroupBox>
+                    <TextBlock x:Name="ProgramsStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
+                        <ListBox x:Name="ProgramList" BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Checked="ProgramTick_Changed" Unchecked="ProgramTick_Changed">
+                                        <TextBlock>
+                                            <Run Text="{Binding Name, Mode=OneWay}"/>
+                                            <Run Text="{Binding Note, Mode=OneWay}" Foreground="{StaticResource MutedBrush}"/>
+                                        </TextBlock>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Programs shown, shifts and CMM cycle times -->
+            <TabItem Header="Programs &amp; CMM">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Programs to show" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}"
+                                   Text="Programs whose name matches the pattern are picked up automatically, so new programs on your CMM appear without changing settings. Only these, any you add below, and the daily-sample and masterpart programs show in the day panel and weekly report, and count for CMM utilisation."/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="Program names matching" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBox x:Name="ShownPattern" Width="120" Margin="0" ToolTip="* matches anything; separate several with ;. Blank turns it off."/>
+                            <Button Content="Check" Click="CheckPattern_Click" Margin="6,0,0,0" MinWidth="0"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PatternResult" DockPanel.Dock="Top" Style="{StaticResource Help}" Margin="0,0,0,8"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Also show these programs" Margin="0,0,0,4"/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="Pick from database…" Click="PickShownPrograms_Click" Margin="0,0,6,0"/>
+                            <Button Content="Clear list" Click="ClearShownPrograms_Click"/>
+                        </StackPanel>
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="White">
+                            <ListBox x:Name="ShownProgramList" BorderThickness="0"/>
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Shifts" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="190"/>
+                                <ColumnDefinition Width="70"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Day shift starts (hour, 0-23)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="DayHour" Grid.Column="1"/>
+                            <TextBlock Grid.Row="1" Text="Night shift starts (hour, 0-23)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="NightHour" Grid.Row="1" Grid.Column="1"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Help}"
+                                   Text="A day runs from the day shift start to the same time next morning. A sample is night shift when measured in the night shift or after midnight of its MC_DATE."/>
+                        <TextBlock Text="CMM cycle time" FontWeight="SemiBold" Margin="0,6,0,4"/>
+                        <TextBlock Style="{StaticResource Help}"
+                                   Text="Utilisation is estimated: QC-Calc saves when each part finished, so each part counts as this many minutes on the CMM. Set a time for programs that take longer or shorter."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Default minutes per part" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="DefaultCycle" Width="60" Margin="0"/>
+                            <TextBlock Text="+ load/unload minutes" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                            <TextBox x:Name="LoadUnload" Width="60" Margin="0" ToolTip="Added to every part, on top of its cycle time"/>
+                        </StackPanel>
+                        <DataGrid x:Name="CycleGrid" IsReadOnly="False" CanUserAddRows="False" Height="190">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Program" Binding="{Binding Program}" Width="*"/>
+                                <DataGridTextColumn Header="Minutes per part" Binding="{Binding Minutes}" Width="110"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Content="Add programs…" Click="AddCyclePrograms_Click" Margin="0,0,6,0"/>
+                            <Button Content="Remove selected" Click="RemoveCycle_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- General -->
+            <TabItem Header="General">
+                <Grid Margin="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Days shown when the app opens" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="DefaultDays" Grid.Column="1"/>
+                    <TextBlock Grid.Row="1" Text="Auto refresh (minutes, 0 = off)" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="AutoRefresh" Grid.Row="1" Grid.Column="1"/>
+                    <TextBlock Grid.Row="2" Text="Settings password" Style="{StaticResource FieldLabel}"/>
+                    <Button Grid.Row="2" Grid.Column="1" Content="Change…" Click="ChangePassword_Click" Margin="0,0,0,8" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="PasswordNote" Grid.Row="2" Grid.Column="2" Style="{StaticResource Help}" Margin="10,4,0,0"
+                               Text="Needed to open Settings. A new password takes effect when you press Save."/>
+                    <TextBlock Grid.Row="3" Text="Extra days fetched either side" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="PaddingDays" Grid.Row="3" Grid.Column="1"/>
+                    <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource Help}" Margin="10,4,0,0"
+                               Text="Parts are fetched by measure date, then grouped by MC_DATE. Raise this if parts are measured many days after production."/>
+                    <CheckBox x:Name="FallBack" Grid.Row="4" Grid.ColumnSpan="3" Margin="0,4,0,0"
+                              Content="Use the measure date for parts with no MC_DATE (e.g. masterpart runs)"/>
+                    <TextBlock x:Name="SettingsPath" Grid.Row="5" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Style="{StaticResource Help}"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

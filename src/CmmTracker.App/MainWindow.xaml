@@ -1,0 +1,370 @@
+<Window x:Class="CmmTracker.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:CmmTracker.App"
+        Title="DT2 CMM Sample Tracker" Icon="Assets/app.ico" Height="860" Width="1400" MinWidth="1000" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource WindowBackBrush}"
+        FontFamily="Segoe UI" FontSize="13" Foreground="{StaticResource InkBrush}">
+    <DockPanel>
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource AccentBrush}" Padding="18,12">
+            <DockPanel>
+                <Image DockPanel.Dock="Left" Source="Assets/logo.png" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Vertical">
+                    <TextBlock Text="DT2 CMM Sample Tracker" Foreground="White" FontSize="22" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock x:Name="SourceText" Foreground="#AFC2DA" FontSize="12" Text="-" Margin="0,1,0,0"/>
+                </StackPanel>
+                <!-- Wraps onto a second line on narrow windows instead of covering the title. -->
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <TextBlock Text="From" Foreground="#D5DFEC" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <DatePicker x:Name="FromPicker" Width="140" SelectedDateFormat="Short" BorderThickness="0" Padding="4,3"/>
+                    <TextBlock Text="To" Foreground="#D5DFEC" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                    <DatePicker x:Name="ToPicker" Width="140" SelectedDateFormat="Short" BorderThickness="0" Padding="4,3"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="7 days" Tag="7" Click="QuickRange_Click" Margin="10,0,2,0" MinWidth="60"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="14 days" Tag="14" Click="QuickRange_Click" Margin="2,0" MinWidth="60"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="30 days" Tag="30" Click="QuickRange_Click" Margin="2,0" MinWidth="60"/>
+                    <Button x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" Margin="14,0,4,0" Style="{StaticResource HeaderPrimaryButton}"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="Export…" Click="Export_Click"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="Weekly report…" Click="WeeklyReport_Click"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="Settings" Click="Settings_Click"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,4">
+            <DockPanel>
+                <TextBlock x:Name="RefreshInfo" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"/>
+                <TextBlock x:Name="StatusText" Text="Ready" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Grid Margin="14,12,14,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Machines and fixtures not measured for several days in a row. -->
+            <Border x:Name="AlertBanner" Grid.Row="0" Background="{StaticResource BadBackBrush}" BorderBrush="#F1B5B5" BorderThickness="1" CornerRadius="5" Padding="12,8" Visibility="Collapsed">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="⚠" FontSize="16" Foreground="{StaticResource BadBrush}" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                    <StackPanel>
+                        <TextBlock x:Name="AlertTitle" FontWeight="SemiBold" Foreground="{StaticResource BadBrush}"/>
+                        <TextBlock x:Name="AlertText" TextWrapping="Wrap" Foreground="{StaticResource InkBrush}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Day strip: one tile per day, oldest on the left -->
+            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,10" Padding="10,8">
+                <DockPanel>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="DayStrip">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Click="DayTile_Click" Tag="{Binding}" Margin="0,0,5,0" Padding="0" MinWidth="0" BorderThickness="0" Background="Transparent" Cursor="Hand"
+                                            ToolTip="{Binding Issues}">
+                                        <Border Width="50" Height="46" CornerRadius="5" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+                                            <Grid>
+                                                <Border Height="4" VerticalAlignment="Top" Background="{Binding Status, Converter={StaticResource StatusFore}}"/>
+                                                <StackPanel VerticalAlignment="Center" Margin="0,4,0,0">
+                                                    <TextBlock Text="{Binding DayName}" Foreground="{StaticResource MutedBrush}" FontSize="10" HorizontalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Day, StringFormat=dd/MM}" Foreground="{Binding Status, Converter={StaticResource StatusFore}}" FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <TabControl Grid.Row="2" x:Name="Tabs" Padding="6">
+                <!-- 1. Daily overview -->
+                <TabItem Header="Daily overview">
+                    <Grid Margin="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="230"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="2*" MinWidth="340"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,2,4,8" Margin="0,0,0,8">
+                            <local:BarChart x:Name="SampleChart"/>
+                        </Border>
+                        <DataGrid x:Name="DaysGrid" Grid.Row="1" SelectionChanged="DaysGrid_SelectionChanged"/>
+                        <GridSplitter Grid.Row="1" Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent"/>
+                        <ScrollViewer Grid.Row="1" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="DayDetail" Margin="4,0,0,0">
+                                <TextBlock x:Name="DetailTitle" FontSize="19" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" Text="Select a day"/>
+                                <Border x:Name="RuleWarning" Background="{StaticResource WarnBackBrush}" CornerRadius="4" Padding="8,5" Margin="0,4,0,4" Visibility="Collapsed">
+                                    <TextBlock x:Name="RuleWarningText" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                </Border>
+                                <TextBlock x:Name="DetailIssues" TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{StaticResource BadBrush}"/>
+                                <ItemsControl x:Name="RuleCards">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right" CornerRadius="10" Padding="8,2" Background="{Binding Met, Converter={StaticResource OkBadBack}}">
+                                                            <TextBlock Text="{Binding CountText}" FontWeight="SemiBold" Foreground="{Binding Met, Converter={StaticResource OkBadFore}}"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Rule}" FontSize="16" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding ProgramsText}" Style="{StaticResource Label}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                    <TextBlock Margin="0,4,0,6" Style="{StaticResource Label}">
+                                                        <Run Text="Fixture:"/>
+                                                        <Run Text="{Binding FixtureText, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                        <Run Text="  ·  Parts on program:"/>
+                                                        <Run Text="{Binding TotalParts, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding ExpectedFixtureText}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                                                    <Border Visibility="{Binding FixtureIssue, Converter={StaticResource BoolToVis}}" Background="{StaticResource WarnBackBrush}" CornerRadius="4" Padding="6,3" Margin="0,0,0,6">
+                                                        <TextBlock Text="{Binding FixtureText}" Foreground="{StaticResource WarnBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    </Border>
+                                                    <ItemsControl ItemsSource="{Binding MachineChecks}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <WrapPanel/>
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border CornerRadius="4" Padding="8,3" Margin="0,0,6,6" ToolTip="{Binding PartsText}">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Setter Property="Background" Value="{Binding Measured, Converter={StaticResource OkBadBack}}"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                                                                    <Setter Property="Background" Value="{StaticResource InfoBackBrush}"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Foreground" Value="{Binding Measured, Converter={StaticResource OkBadFore}}"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="{StaticResource InfoBrush}"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Masterpart" FontWeight="SemiBold" Margin="0,4,0,4"/>
+                                <ItemsControl x:Name="MasterCards">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="4" Padding="8,4" Margin="0,0,0,4" Background="{Binding Ran, Converter={StaticResource OkBadBack}}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}">
+                                                        <Run Text="{Binding Runs, Mode=OneWay}"/><Run Text=" run(s)"/>
+                                                    </TextBlock>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Program}" FontWeight="SemiBold" Foreground="{Binding Ran, Converter={StaticResource OkBadFore}}"/>
+                                                        <TextBlock Text="{Binding SlotsText}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <DockPanel Margin="0,10,0,4">
+                                    <Button DockPanel.Dock="Right" Content="Machine down…" Click="Downtime_Click" Margin="6,0,0,0" Padding="8,2"
+                                            ToolTip="Record a machine, fixture or line as down for this day. It won't be required that day."/>
+                                    <Button x:Name="SwitchFixtureButton" DockPanel.Dock="Right" Content="Change fixture from this day…" Click="SwitchFixture_Click" Margin="0" Padding="8,2"
+                                            ToolTip="Use when the fixture rotation changes. The new fixture applies from this day and keeps alternating after it."/>
+                                    <TextBlock x:Name="FixtureDueText" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock x:Name="DowntimeText" Foreground="{StaticResource InfoBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                <TextBlock Text="Other programs run this day" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                                <ItemsControl x:Name="OtherProgramsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="2,3">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}">
+                                                        <Run Text="{Binding Parts, Mode=OneWay}"/><Run Text=" part(s)"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Program}"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="NoOtherProgramsText" Text="No other programs from your list were run." Style="{StaticResource Label}"/>
+                                <TextBlock x:Name="NoMasterText" Text="No masterpart program picked yet. Choose one in Settings › Masterpart." Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </TabItem>
+
+                <!-- 2. Samples -->
+                <TabItem Header="Samples">
+                    <DockPanel Margin="8">
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Search" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBox x:Name="SampleSearch" Width="220" TextChanged="SampleFilter_Changed" Padding="4,3"
+                                     ToolTip="Matches any column: program, machine / fixture, DMC, MC_DATE and the trace field columns you added"/>
+                            <TextBlock Text="Sort" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                            <ComboBox x:Name="SampleSort" Width="150" SelectedIndex="0" SelectionChanged="SampleFilter_Changed">
+                                <ComboBoxItem Content="By day and machine"/>
+                                <ComboBoxItem Content="Newest run first"/>
+                                <ComboBoxItem Content="Oldest run first"/>
+                            </ComboBox>
+                            <Button Content="Programs…" Click="SamplePrograms_Click" Margin="14,0,4,0" ToolTip="Pick which programs' parts are listed"/>
+                            <Button Content="Columns…" Click="SampleColumns_Click" ToolTip="Add or remove trace field columns"/>
+                            <TextBlock x:Name="SampleCount" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                        <DataGrid x:Name="SamplesGrid">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Production date" Binding="{Binding ProductionDay, StringFormat=ddd dd/MM/yyyy}" SortMemberPath="DateTimeSortKey"/>
+                                <DataGridTextColumn Header="Time run" Binding="{Binding MeasureDate, StringFormat=HH:mm}" FontWeight="SemiBold"/>
+                                <DataGridTextColumn Header="Shift" Binding="{Binding ShiftText}"/>
+                                <DataGridTextColumn Header="Rule" Binding="{Binding Rule}"/>
+                                <DataGridTextColumn Header="Program" Binding="{Binding Program}"/>
+                                <DataGridTextColumn Header="Machine / fixture" Binding="{Binding MachineFixture}"/>
+                                <DataGridTextColumn Header="DMC serial" Binding="{Binding Serial}"/>
+                                <DataGridTextColumn Header="MC_DATE value" Binding="{Binding ProductionDateRaw}"/>
+                                <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- 3. Masterpart -->
+                <TabItem Header="Masterpart">
+                    <DockPanel Margin="8">
+                        <TextBlock x:Name="MasterHelp" DockPanel.Dock="Top" Margin="0,0,0,8" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,2,4,8" Margin="0,0,0,8" Height="220">
+                            <local:BarChart x:Name="MasterChart"/>
+                        </Border>
+                        <DataGrid x:Name="MasterGrid">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Date" Binding="{Binding Day, StringFormat=ddd dd/MM/yyyy}"/>
+                                <DataGridTextColumn Header="Masterpart program" Binding="{Binding Program}" Width="*"/>
+                                <DataGridTemplateColumn Header="Run?">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="8" Padding="8,1" HorizontalAlignment="Left" Background="{Binding Ran, Converter={StaticResource OkBadBack}}">
+                                                <TextBlock Foreground="{Binding Ran, Converter={StaticResource OkBadFore}}" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="No"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Ran}" Value="True">
+                                                                    <Setter Property="Text" Value="Yes"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Runs" Binding="{Binding Runs}"/>
+                                <DataGridTextColumn Header="Required" Binding="{Binding Required}"/>
+                                <DataGridTextColumn Header="Runs by window" Binding="{Binding SlotsText}" Width="2*"/>
+                                <DataGridTextColumn Header="First run" Binding="{Binding FirstRun, StringFormat=dd/MM HH:mm}"/>
+                                <DataGridTextColumn Header="Last run" Binding="{Binding LastRun, StringFormat=dd/MM HH:mm}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+                <!-- 4. CMM utilisation -->
+                <TabItem Header="CMM utilisation">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="8">
+                            <UniformGrid Rows="1" Columns="4" Margin="0,0,0,10">
+                                <Border Style="{StaticResource Card}" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Label}" Text="Whole day (24 h)"/>
+                                        <TextBlock x:Name="UtilAll" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilAllSub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="3,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="UtilDayLabel" Style="{StaticResource Label}" Text="Day shift"/>
+                                        <TextBlock x:Name="UtilDay" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilDaySub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="3,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="UtilNightLabel" Style="{StaticResource Label}" Text="Night shift"/>
+                                        <TextBlock x:Name="UtilNight" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilNightSub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="6,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Label}" Text="Idle time"/>
+                                        <TextBlock x:Name="UtilIdle" Style="{StaticResource Big}" Text="-"/>
+                                        <TextBlock x:Name="UtilIdleSub" Style="{StaticResource Label}"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                            <Border Style="{StaticResource Card}" Height="260" Margin="0,0,0,10">
+                                <local:BarChart x:Name="UtilDayChart"/>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Height="240" Margin="0,0,0,10">
+                                <local:BarChart x:Name="UtilHourChart"/>
+                            </Border>
+                            <DataGrid x:Name="UtilGrid" MaxHeight="360">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding Day, StringFormat=ddd dd/MM/yyyy}"/>
+                                    <DataGridTextColumn Header="Whole day" Binding="{Binding Utilisation, StringFormat=0%}"/>
+                                    <DataGridTextColumn Header="Day shift" Binding="{Binding DayUtilisation, StringFormat=0%}"/>
+                                    <DataGridTextColumn Header="Night shift" Binding="{Binding NightUtilisation, StringFormat=0%}"/>
+                                    <DataGridTextColumn Header="Busy (h)" Binding="{Binding BusyHours, StringFormat=0.0}"/>
+                                    <DataGridTextColumn Header="Idle (h)" Binding="{Binding IdleHours, StringFormat=0.0}"/>
+                                    <DataGridTextColumn Header="Parts" Binding="{Binding Parts}"/>
+                                    <DataGridTextColumn Header="Day parts" Binding="{Binding DayParts}"/>
+                                    <DataGridTextColumn Header="Night parts" Binding="{Binding NightParts}"/>
+                                    <DataGridCheckBoxColumn Header="Today (so far)" Binding="{Binding InProgress}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="UtilNote" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <!-- Busy overlay -->
+            <Border x:Name="BusyOverlay" Grid.RowSpan="3" Background="#80F4F5F7" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,16">
+                    <StackPanel>
+                        <TextBlock Text="Loading from QC-Calc…" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <ProgressBar IsIndeterminate="True" Width="220" Height="6"/>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>
